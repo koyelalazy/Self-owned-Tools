@@ -1208,7 +1208,7 @@ $("#fileJson").addEventListener("change",async e=>{
 // ---------- 快閃紀錄 ----------
 // An event keeps four separate things: 品項 (catalog), 購買紀錄 (one entry per day / online order),
 // 滿額贈 (gift rules) and 總表, which is computed from the purchases.
-const SEED_VERSION=0,SEED_VERSION_DESKTOP=50;
+const SEED_VERSION=0,SEED_VERSION_DESKTOP=51;
 // v2: Excel 商品目錄圖 + the user's two card trade images (marks recreated on top)
 const CUR={TWD:{sym:"NT$",rate:1,dp:0,name:"台幣"},USD:{sym:"US$",rate:32.5,dp:2,name:"美金"},JPY:{sym:"¥",rate:0.215,dp:0,name:"日幣"},KRW:{sym:"₩",rate:0.0235,dp:0,name:"韓幣"},CNY:{sym:"CN¥",rate:4.5,dp:2,name:"人民幣"}};
 const curOpts=sel=>Object.entries(CUR).map(([k,v])=>`<option value="${k}" ${k===sel?"selected":""}>${v.name} ${k}</option>`).join("");
@@ -1470,7 +1470,7 @@ function pageList(e,t){
     // sold only 現場 or only 線上: hide it from the other kind unless something was recorded
     const k0=t?t.kind:kind;if(it.only&&k0!=="全部"&&it.only!==k0&&!q)return;shown++;
     const price=t?priceIn(it,cur):priceIn(it,"TWD");
-    const lk=t?t.kind:modeOf(e)||kind,L=limOf(it,lk),lim=L.total||null,each=L.each||null,sold=!!it.soldOut,rk=e.id+":"+it.id;
+    const lk=t?t.kind:modeOf(e)||kind,L=limOf(it,lk),lim=L.total||null,each=L.each||null,sold=!!it.soldOut&&!(t&&t.kind==="線上"),rk=e.id+":"+it.id;// 售完 is what the venue ran out of, so online orders ignore it
     const vs=varsOf(e,it),byChar=!!vs;
     const open=byChar&&(rowOpen[rk]??(t?q>0:false));
     const rmk=[it.note,it.kinds?`共 ${it.kinds} 款`:""].filter(Boolean).join("・");
@@ -1484,7 +1484,7 @@ function pageList(e,t){
       <td class="r pr">${t?`<input data-k="p:${it.id}" value="${it.prices[cur]??""}" placeholder="—">`:price?fmt(price,"TWD"):"—"}</td>
       <td>${qcell}</td><td class="lm">${esc(lk==="現場"||lk==="線上"?limStr(limOf(it,lk),it):limText(it))}</td>
       <td class="r sub">${q&&price?fmt(q*price,t?cur:"TWD"):""}</td>
-      <td class="so"><input type="checkbox" data-k="i:${it.id}:soldOut" ${sold?"checked":""} title="售完"></td></tr>`;
+      <td class="so"><input type="checkbox" data-k="i:${it.id}:soldOut" ${sold?"checked":""} title="現場售完（線上訂單不受影響）"></td></tr>`;
     if(open){
       const cols=[...vs,...unCol(it,trips.some(x=>qtyOf(x,it.id,"_")))];// 未拆 = still sealed, kind unknown
       const max=each;
@@ -1492,12 +1492,12 @@ function pageList(e,t){
       if(sp){const groups=baseVars(e,it).map(c=>{const subs=sp.map((s,i)=>({id:c.id+"~"+i,name:s}));if(sum(c.id))subs.push({id:c.id,name:"未分"});// counts from before the split
           const tot=subs.reduce((a,x)=>a+sum(x.id),0);
           if(!t||sold)return tot?`<span class="chq ro on">${esc(c.name)} ${subs.map(x=>sum(x.id)?`<i>${esc(x.name)}</i><b>${sum(x.id)}</b>`:"").join(" ")}</span>`:`<span class="chq ro">${esc(c.name)}</span>`;
-          return`<span class="chq grp${tot?" on":""}"><span class="gn">${esc(c.name)}</span>${subs.map(x=>{const so=svOf(it,x.id);return`<span class="sb${so?" sv":""}" ${so?'title="此款已售完"':""}>${esc(x.name)}</span>${stepper(it,x.id,sum(x.id),t,so?sum(x.id):max)}`}).join("")}</span>`});
+          return`<span class="chq grp${tot?" on":""}"><span class="gn">${esc(c.name)}</span>${subs.map(x=>{const so=!(t&&t.kind==="線上")&&svOf(it,x.id);return`<span class="sb${so?" sv":""}" ${so?'title="此款已售完"':""}>${esc(x.name)}</span>${stepper(it,x.id,sum(x.id),t,so?sum(x.id):max)}`}).join("")}</span>`});
         const un=unCol(it,trips.some(x=>qtyOf(x,it.id,"_"))).map(ch=>{const v=sum("_");return t&&!sold?`<span class="chq un${v?" on":""}">${esc(ch.name)}${stepper(it,"_",v,t,max)}</span>`:v?`<span class="chq ro on">${esc(ch.name)} <b>${v}</b></span>`:""});
         rows+=`<tr class="chrow"><td colspan="8"><div class="chips">${groups.join("")}${un.join("")}</div></td></tr>`}
       else rows+=`<tr class="chrow"><td colspan="8"><div class="chips">${cols.map(ch=>{const v=trips.reduce((a,x)=>a+qtyOf(x,it.id,ch.id),0);
         if(!t||sold)return v||ch.id!=="_"?`<span class="chq ro${v?" on":""}${svOf(it,ch.id)?" sv":""}"><span class="nmv">${esc(ch.name)}</span> <b>${v||""}</b></span>`:"";
-        const so=svOf(it,ch.id);return`<span class="chq${v?" on":""}${ch.id==="_"?" un":""}${so?" sv":""}"><span class="nmv">${esc(ch.name)}</span>${so?`<span class="sv-tag">售完</span>`:""}${stepper(it,ch.id,v,t,so?v:max)}</span>`}).join("")}</div></td></tr>`;
+        const so=!(t&&t.kind==="線上")&&svOf(it,ch.id);return`<span class="chq${v?" on":""}${ch.id==="_"?" un":""}${so?" sv":""}"><span class="nmv">${esc(ch.name)}</span>${so?`<span class="sv-tag">售完</span>`:""}${stepper(it,ch.id,v,t,so?v:max)}</span>`}).join("")}</div></td></tr>`;
     }
   });
   const table=e.items.length?`<div class="lbar"><span>${shown} 項${only?"（只看有買的）":""}</span><span class="sp"></span><label><input type="checkbox" id="tripOnly" ${only?"checked":""}> 只看有買的</label></div>
