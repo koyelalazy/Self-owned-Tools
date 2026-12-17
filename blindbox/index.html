@@ -134,6 +134,8 @@ tr.chrow td{background:var(--bg);padding:8px 10px 10px 60px;text-align:left}
 .chq .stp input{width:26px}
 .chq.ro{padding:2px 10px}
 .chq.un{border-style:dashed;background:var(--bg)}
+.chq.sv>.nmv,.chq .sb.sv{text-decoration:line-through;opacity:.5}.sv-tag{font-size:10px;color:#c0392b;font-weight:700;margin-left:2px}
+#vrSold{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px}#vrSold>b{flex-basis:100%;font-size:12px;color:var(--muted)}#vrSold label{display:inline-flex;gap:3px;align-items:center}
 .chq.ro b{color:var(--acc)}
 .chq.grp{gap:2px}
 .chq .gn{margin-right:4px;font-weight:600}
@@ -582,6 +584,7 @@ table.ev tr.rnd td.nm input{color:var(--acc)}
   <p class="hint" id="vrHint"></p>
   <textarea id="vrText" placeholder="一行一款，例如：&#10;金獨子&#10;劉衆赫&#10;隱藏款"></textarea>
   <label class="hint" id="vrSplitRow">每款再分成 <input id="vrSplit" placeholder="例如：攻 受" style="width:120px">（用空白隔開，留空＝不分；BL 攻款／受款就填「攻 受」）</label>
+  <div id="vrSold"></div>
   <div class="row"><button class="btn" data-close>取消</button><button class="btn primary" id="vrOk">確定</button></div></dialog>
 <dialog id="dlgPick"><h2 id="pkT">買哪些品項會送</h2><div id="pkList"></div>
   <p class="hint">每買 <input id="pkPer" inputmode="numeric" style="width:50px"> 個（勾選品項加起來）送 1 份</p>
@@ -1205,7 +1208,7 @@ $("#fileJson").addEventListener("change",async e=>{
 // ---------- 快閃紀錄 ----------
 // An event keeps four separate things: 品項 (catalog), 購買紀錄 (one entry per day / online order),
 // 滿額贈 (gift rules) and 總表, which is computed from the purchases.
-const SEED_VERSION=0,SEED_VERSION_DESKTOP=46;
+const SEED_VERSION=0,SEED_VERSION_DESKTOP=50;
 // v2: Excel 商品目錄圖 + the user's two card trade images (marks recreated on top)
 const CUR={TWD:{sym:"NT$",rate:1,dp:0,name:"台幣"},USD:{sym:"US$",rate:32.5,dp:2,name:"美金"},JPY:{sym:"¥",rate:0.215,dp:0,name:"日幣"},KRW:{sym:"₩",rate:0.0235,dp:0,name:"韓幣"},CNY:{sym:"CN¥",rate:4.5,dp:2,name:"人民幣"}};
 const curOpts=sel=>Object.entries(CUR).map(([k,v])=>`<option value="${k}" ${k===sel?"selected":""}>${v.name} ${k}</option>`).join("");
@@ -1400,6 +1403,7 @@ const splitOf=it=>Array.isArray(it.split)&&it.split.length?it.split:null;
 // 攻／受-style sub-kinds: each kind becomes one entry per sub, id "<kind>~<n>"
 const varsOf=(e,it)=>{const b=baseVars(e,it),sp=splitOf(it);return b&&sp?b.flatMap(c=>sp.map((s,i)=>({id:c.id+"~"+i,name:c.name+"・"+s,base:c,sub:s}))):b};
 function varLabel(e,it){const v=baseVars(e,it);if(!v)return"不分款式";const L=v.map(x=>x.name).join("、"),sp=splitOf(it);return(it.vars&&it.vars.length?"":"依角色：")+(L.length>18?L.slice(0,17)+"…":L)+`（${v.length}${sp?"×"+sp.join("／"):""}）`}
+const svOf=(it,id)=>!!(it.soldV&&it.soldV.includes(id));
 function stepper(it,cid,v,t,max){
   return`<span class="stp${v?" on":""}"><button data-step="${it.id}|${cid}|-1" ${v?"":"disabled"} aria-label="減一">−</button><input inputmode="numeric" data-k="q:${it.id}:${cid}" value="${v||0}"><button data-step="${it.id}|${cid}|1" ${max!=null&&v>=max?"disabled":""} aria-label="加一">＋</button></span>`;
 }
@@ -1488,12 +1492,12 @@ function pageList(e,t){
       if(sp){const groups=baseVars(e,it).map(c=>{const subs=sp.map((s,i)=>({id:c.id+"~"+i,name:s}));if(sum(c.id))subs.push({id:c.id,name:"未分"});// counts from before the split
           const tot=subs.reduce((a,x)=>a+sum(x.id),0);
           if(!t||sold)return tot?`<span class="chq ro on">${esc(c.name)} ${subs.map(x=>sum(x.id)?`<i>${esc(x.name)}</i><b>${sum(x.id)}</b>`:"").join(" ")}</span>`:`<span class="chq ro">${esc(c.name)}</span>`;
-          return`<span class="chq grp${tot?" on":""}"><span class="gn">${esc(c.name)}</span>${subs.map(x=>`<span class="sb">${esc(x.name)}</span>${stepper(it,x.id,sum(x.id),t,max)}`).join("")}</span>`});
+          return`<span class="chq grp${tot?" on":""}"><span class="gn">${esc(c.name)}</span>${subs.map(x=>{const so=svOf(it,x.id);return`<span class="sb${so?" sv":""}" ${so?'title="此款已售完"':""}>${esc(x.name)}</span>${stepper(it,x.id,sum(x.id),t,so?sum(x.id):max)}`}).join("")}</span>`});
         const un=unCol(it,trips.some(x=>qtyOf(x,it.id,"_"))).map(ch=>{const v=sum("_");return t&&!sold?`<span class="chq un${v?" on":""}">${esc(ch.name)}${stepper(it,"_",v,t,max)}</span>`:v?`<span class="chq ro on">${esc(ch.name)} <b>${v}</b></span>`:""});
         rows+=`<tr class="chrow"><td colspan="8"><div class="chips">${groups.join("")}${un.join("")}</div></td></tr>`}
       else rows+=`<tr class="chrow"><td colspan="8"><div class="chips">${cols.map(ch=>{const v=trips.reduce((a,x)=>a+qtyOf(x,it.id,ch.id),0);
-        if(!t||sold)return v||ch.id!=="_"?`<span class="chq ro${v?" on":""}">${esc(ch.name)} <b>${v||""}</b></span>`:"";
-        return`<span class="chq${v?" on":""}${ch.id==="_"?" un":""}">${esc(ch.name)}${stepper(it,ch.id,v,t,max)}</span>`}).join("")}</div></td></tr>`;
+        if(!t||sold)return v||ch.id!=="_"?`<span class="chq ro${v?" on":""}${svOf(it,ch.id)?" sv":""}"><span class="nmv">${esc(ch.name)}</span> <b>${v||""}</b></span>`:"";
+        const so=svOf(it,ch.id);return`<span class="chq${v?" on":""}${ch.id==="_"?" un":""}${so?" sv":""}"><span class="nmv">${esc(ch.name)}</span>${so?`<span class="sv-tag">售完</span>`:""}${stepper(it,ch.id,v,t,so?v:max)}</span>`}).join("")}</div></td></tr>`;
     }
   });
   const table=e.items.length?`<div class="lbar"><span>${shown} 項${only?"（只看有買的）":""}</span><span class="sp"></span><label><input type="checkbox" id="tripOnly" ${only?"checked":""}> 只看有買的</label></div>
@@ -1710,7 +1714,10 @@ function setVrMode(m){const d=$("#dlgVars"),x=ev();d.dataset.mode=m;d.querySelec
   if(m==="own"&&!$("#vrText").value.trim()&&x&&vrFor){const o=vrFor.obj;if(o.perChar&&x.chars.length)$("#vrText").value=x.chars.map(c=>c.name).join("\n")}}
 function openVars(x,obj,isItem){if(!obj)return;vrFor={obj,isItem};
   $("#vrT").textContent=`「${obj.name||"未命名"}」的款式`;$("#vrText").value=(obj.vars||[]).map(v=>v.name).join("\n");$("#vrSplit").value=(obj.split||[]).join(" ");$("#vrSplitRow").hidden=!isItem;
-  setVrMode(obj.vars&&obj.vars.length?"own":obj.perChar?"chars":"none");$("#dlgVars").showModal()}
+  setVrMode(obj.vars&&obj.vars.length?"own":obj.perChar?"chars":"none");
+  const vs=isItem?varsOf(x,obj)||[]:[],sv=new Set(obj.soldV||[]);// kinds that are sold out (the whole item has its own 售完 box)
+  $("#vrSold").innerHTML=vs.length?`<b>已售完的款式（勾選）</b>`+vs.map(v=>`<label><input type="checkbox" value="${v.id}" ${sv.has(v.id)?"checked":""}>${esc(v.name)}</label>`).join(""):"";
+  $("#dlgVars").showModal()}
 $("#vrMode").addEventListener("click",e=>{const b=e.target.closest("[data-vm]");if(b)setVrMode(b.dataset.vm)});
 $("#vrOk").addEventListener("click",()=>{const x=ev();if(!x||!vrFor)return;const {obj,isItem}=vrFor,m=$("#dlgVars").dataset.mode;
   const old=baseVars(x,obj)||[];let vars=null;const split=isItem?$("#vrSplit").value.split(/[\s,，、／\/]+/).map(v=>v.trim()).filter(Boolean):[];
@@ -1722,6 +1729,7 @@ $("#vrOk").addEventListener("click",()=>{const x=ev();if(!x||!vrFor)return;const
     if(m==="own"){obj.vars=vars;obj.perChar=false;obj.kinds=String(vars.length)}
     else{delete obj.vars;obj.perChar=m==="chars";if(m==="chars"&&x.chars.length&&!obj.kinds)obj.kinds=String(x.chars.length)}
     if(isItem){if(split.length&&m!=="none")obj.split=split;else delete obj.split}
+    if(isItem){const sv=[...$("#vrSold").querySelectorAll("input:checked")].map(i=>i.value),ok=new Set((varsOf(x,obj)||[]).map(v=>v.id)),keep=sv.filter(id=>ok.has(id));if(keep.length)obj.soldV=keep;else delete obj.soldV}
     if(isItem){const keep=new Set([...(varsOf(x,obj)||[]).map(v=>v.id),...(splitOf(obj)?(baseVars(x,obj)||[]).map(v=>v.id):[]),"_"]);
       // counts recorded under a kind that no longer exists move to 不分, so totals don't change
       for(const tr of x.trips){const q=tr.q[obj.id];if(!q)continue;for(const k of Object.keys(q))if(!keep.has(k)){const b=k.split("~")[0],to=k.includes("~")&&keep.has(b)?b:"_";q[to]=(q[to]||0)+q[k];delete q[k]}}}
