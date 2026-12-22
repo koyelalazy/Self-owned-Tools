@@ -38,8 +38,9 @@ header img{width:40px;height:40px;border-radius:10px}
 .evsel small{display:block;font-size:12.5px;color:var(--muted)}
 .iconbtn{min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;position:relative;white-space:nowrap}
 .sumrow{display:flex;align-items:flex-start;gap:8px}.sumrow .sum{flex:1;min-width:0}
-#mapBtn{flex:none;margin:12px 0 8px;width:64px;height:58px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink)}
-#mapBtn:hover{border-color:var(--accent)}#mapBtn[hidden]{display:none}#mapBtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+@media(max-width:520px){.sumrow .sum{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.sumrow .sum .k{flex:none;padding:6px 9px}.viewbtn{width:46px!important}}
+.viewbtn{flex:none;margin:12px 0 8px;width:64px;height:58px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink)}
+.viewbtn:hover{border-color:var(--accent)}.viewbtn[hidden]{display:none}.viewbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .iconbtn.dirty{border-color:var(--accent);color:var(--accent);font-weight:700}
 .iconbtn.err{border-color:#d23b3b;color:#d23b3b}
 @media (max-width:560px){.iconbtn .lbl{display:none}}
@@ -72,7 +73,7 @@ header img{width:40px;height:40px;border-radius:10px}
 body.mapopen .bar,body.mapopen #list{display:none}body.mapopen{padding-bottom:0}
 body.mapopen .fab{display:none}
 .maptb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
-.maptb b{flex:1;min-width:0}
+.maptb b{min-width:0}.maptb .tbsp{flex:1}
 .mapbox{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff}
 .mapin{max-width:none}
 .mapin{position:relative;margin:0 auto}
@@ -188,7 +189,7 @@ dialog textarea{min-height:70px;resize:vertical}
 </header>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <div id="evLinks" class="evlinks"></div>
-<div class="sumrow"><div class="sum" id="sum"></div><button id="mapBtn" title="會場地圖" aria-label="會場地圖"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button></div>
+<div class="sumrow"><div class="sum" id="sum"></div><button id="listBtn" class="viewbtn on" title="購買清單" aria-label="購買清單"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/></svg></button><button id="mapBtn" class="viewbtn" title="會場地圖" aria-label="會場地圖"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button></div>
 <div id="route"></div>
 <div id="map"></div>
 <div class="bar">
@@ -333,7 +334,7 @@ function render(){
   const ev=cur();
   $("#evSel").innerHTML=data.events.length?data.events.map(e=>`<option value="${e.id}"${ev&&e.id===ev.id?" selected":""}>${esc(e.name)}</option>`).join(""):`<option>漫博採購清單</option>`;
   $("#vendorNames").innerHTML=data.vendors.map(v=>`<option value="${esc(v.name)}">`).join("");
-  $("#addBooth").hidden=!ev;$("#mapBtn").hidden=!ev;
+  $("#addBooth").hidden=!ev;$("#mapBtn").hidden=!ev;$("#listBtn").hidden=!ev;
   if(!ev){
     $("#evSub").textContent="";$("#evLinks").innerHTML="";$("#sum").innerHTML="";$("#route").innerHTML="";$("#map").innerHTML="";$("#dayFilter").hidden=true;
     $("#list").innerHTML=`<div class="empty"><p>還沒有任何漫博。</p><p><button class="btn primary" id="e0">＋ 新增這次漫博</button></p><p class="hint">已經有其他裝置的資料？按右上角「⬇ 下載」。<br>原本用 Google 試算表？新增後在選單按「從試算表貼上匯入」。</p></div>`;
@@ -401,37 +402,38 @@ function findItem(id){const ev=cur();for(const b of ev.booths)for(const g of b.g
 /* ---------- map ---------- */
 let mapOpen=false,mapIdx=0,mapZoom=+(ls.get("expo-mapzoom")||100),placing=null;
 function renderMap(ev){
-  const maps=ev.maps||[];$("#mapBtn").classList.toggle("on",mapOpen);
+  const maps=ev.maps||[];$("#mapBtn").classList.toggle("on",!!(mapOpen||placing));$("#listBtn").classList.toggle("on",!(mapOpen||placing));
   document.body.classList.toggle("mapopen",!!(mapOpen||placing));
   if(!mapOpen&&!placing){$("#map").innerHTML="";return}
   if(!$("#map .mapwrap"))scrollTo(0,0);
-  if(!maps.length){$("#map").innerHTML=`<div class="mapwrap"><div class="maptb"><b>這次還沒有地圖</b><button class="smallbtn" id="mapAdd">＋ 加平面圖</button><button class="smallbtn" id="mapX">✕ 關閉</button></div></div>`;$("#mapAdd").onclick=()=>openEvent(ev);$("#mapX").onclick=closeMap;return}
+  if(!maps.length){$("#map").innerHTML=`<div class="mapwrap"><div class="maptb"><b>這次還沒有地圖</b><button class="smallbtn" id="mapAdd">＋ 加平面圖</button></div></div>`;$("#mapAdd").onclick=()=>openEvent(ev);return}
   if(mapIdx>=maps.length)mapIdx=0;const m=maps[mapIdx];
   const pins=ev.booths.filter(b=>b.pin&&b.pin.m===m.id);
   const pb=placing&&ev.booths.find(b=>b.id===placing);
   $("#map").innerHTML=`<div class="mapwrap">
-    ${pb?`<div class="placebar"><span>點地圖上「<b>${esc(pb.name)}</b>」的位置</span><button class="smallbtn" id="placeX">取消</button></div>`:""}
+    ${pb?`<div class="placebar"><span>點地圖上「<b>${esc(pb.name)}</b>」的${pb.pin?"新位置":"位置"}</span>${pb.pin?`<button class="smallbtn" id="placeDel" style="color:#d23b3b">移除這個釘子</button>`:""}<button class="smallbtn" id="placeX">取消</button></div>`:""}
     <div class="maptb">${maps.length>1?`<div class="chips">${maps.map((x,k)=>`<button data-mi="${k}"${k===mapIdx?` class="on"`:""}>${esc(x.name||"地圖"+(k+1))}</button>`).join("")}</div>`:`<b>${esc(m.name||"會場地圖")}</b>`}
-      <select id="pinSel" class="pinsel" title="把攤位釘到地圖上"><option value="">📍 釘攤位（${pins.length}/${ev.booths.length}）</option>${ev.booths.map(b=>`<option value="${b.id}">${b.pin&&b.pin.m===m.id?"✓ ":""}${esc(b.name)}</option>`).join("")}</select>
-      <button class="smallbtn" data-z="-1">－</button><button class="smallbtn" data-z="1">＋</button><button class="smallbtn" id="mapX">✕ 關閉</button></div>
+      
+      <span class="tbsp"></span><button class="smallbtn" data-z="-1">－</button><button class="smallbtn" data-z="1">＋</button><select id="pinSel" class="pinsel" title="把攤位釘到地圖上"><option value="">📍 釘攤位（${pins.length}/${ev.booths.length}）</option>${ev.booths.map(b=>`<option value="${b.id}">${b.pin&&b.pin.m===m.id?"✓ ":""}${esc(b.name)}</option>`).join("")}</select></div>
     <div class="mapbox"><div class="mapin${pb?" placing":""}"><img src="${esc(safeUrl(m.img))}" alt="會場地圖" draggable="false">
       ${pins.map(b=>{const left=allItemsB(b).filter(i=>!i.got&&i.lvl!=="opt").length;return `<button class="pin${b.done?" done":left&&allItemsB(b).some(i=>!i.got&&i.lvl==="must")?" hot":""}" data-pb="${b.id}" style="left:${b.pin.x*100}%;top:${b.pin.y*100}%" title="${esc(b.name)}">${esc(b.name)}</button>`}).join("")}
     </div></div></div>`;
   $("#map").querySelectorAll("[data-mi]").forEach(x=>x.onclick=()=>{mapIdx=+x.dataset.mi;render()});
   $("#map").querySelectorAll("[data-z]").forEach(x=>x.onclick=()=>{mapZoom=Math.max(100,Math.min(600,mapZoom+(+x.dataset.z)*50));ls.set("expo-mapzoom",String(mapZoom));render()});
-  $("#mapX").onclick=closeMap;
   $("#pinSel").onchange=e=>{if(e.target.value){placing=e.target.value;render()}};
   const fit=()=>{const mw=$("#map .mapwrap");if(mw)mw.style.setProperty("--maptop",Math.max(0,mw.getBoundingClientRect().top+scrollY)+"px");const box=$("#map .mapbox"),im=$("#map .mapin img");if(!box||!im||!im.naturalWidth)return;
     const w=Math.min(box.clientWidth,box.clientHeight*im.naturalWidth/im.naturalHeight);$("#map .mapin").style.width=Math.round(w*mapZoom/100)+"px"};
   const mi=$("#map .mapin img");if(mi.complete)fit();else mi.onload=fit;window.onresize=fit;
   $("#map").querySelectorAll("[data-pb]").forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing)return;closeMap();const el=document.getElementById("b-"+x.dataset.pb);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
   if(pb){$("#placeX").onclick=()=>{placing=null;render()};
+    if($("#placeDel"))$("#placeDel").onclick=()=>{delete pb.pin;placing=null;persist();render();toast("已移除「"+pb.name+"」的釘子")};
     $("#map .mapin img").onclick=e=>{const r=e.target.getBoundingClientRect();pb.pin={m:m.id,x:+((e.clientX-r.left)/r.width).toFixed(4),y:+((e.clientY-r.top)/r.height).toFixed(4)};placing=null;persist();render();toast("已釘上「"+pb.name+"」")};
   }
 }
 const allItemsB=b=>b.groups.flatMap(g=>g.items);
 function closeMap(){mapOpen=false;placing=null;render()}
-$("#mapBtn").onclick=()=>{mapOpen=!mapOpen;placing=null;render()};
+$("#mapBtn").onclick=()=>{if(mapOpen)return;mapOpen=true;placing=null;render()};
+$("#listBtn").onclick=()=>{if(mapOpen||placing)closeMap()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(mapOpen||placing)&&!document.querySelector("dialog[open]"))closeMap()});
 async function shrinkMap(file){
   const url=URL.createObjectURL(file);
