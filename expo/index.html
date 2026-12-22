@@ -194,7 +194,6 @@ dialog textarea{min-height:70px;resize:vertical}
 <div id="route"></div>
 <div id="map"></div>
 <div class="bar">
-  <div class="chips" id="stFilter"><button data-v="all" class="on">全部</button><button data-v="todo">還沒買</button><button data-v="got">已買</button></div>
   <div class="chips" id="dayFilter" hidden></div>
   <input type="search" id="q" placeholder="搜尋">
 </div>
@@ -449,7 +448,6 @@ $("#list").addEventListener("click",e=>{
   if(t.dataset.done){const b=ev.booths.find(x=>x.id===t.dataset.done);b.done=!b.done;persist();render();return}
   if(t.dataset.addi){const [bid,gid]=t.dataset.addi.split("|");openItem(null,bid,gid);return}
 });
-$("#stFilter").querySelectorAll("button").forEach(b=>b.onclick=()=>{stF=b.dataset.v;$("#stFilter").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));render()});
 $("#q").oninput=e=>{qF=e.target.value;render()};
 $("#evSel").onchange=e=>{curId=e.target.value;ls.set(CUR_KEY,curId);dayF="";render()};
 
