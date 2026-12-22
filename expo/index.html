@@ -390,7 +390,7 @@ const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){re
 function findItem(id){const ev=cur();for(const b of ev.booths)for(const g of b.groups){const i=g.items.find(x=>x.id===id);if(i)return {b,g,i}}return null}
 
 /* ---------- map ---------- */
-let mapOpen=false,mapIdx=0,mapZoom=+(ls.get("expo-mapzoom")||100),placing=null;
+let mapOpen=false,mapIdx=0,mapZoom=100,placing=null;
 function renderMap(ev){
   const maps=ev.maps||[];$("#mapBtn").classList.toggle("on",!!(mapOpen||placing));$("#listBtn").classList.toggle("on",!(mapOpen||placing));
   document.body.classList.toggle("mapopen",!!(mapOpen||placing));
@@ -408,11 +408,11 @@ function renderMap(ev){
     <div class="mapbox"><div class="mapin${pb?" placing":""}"><img src="${esc(safeUrl(m.img))}" alt="會場地圖" draggable="false">
       ${pins.map(b=>{const left=allItemsB(b).filter(i=>!i.got&&i.lvl!=="opt").length;return `<button class="pin${b.done?" done":left&&allItemsB(b).some(i=>!i.got&&i.lvl==="must")?" hot":""}" data-pb="${b.id}" style="left:${b.pin.x*100}%;top:${b.pin.y*100}%" title="${esc(b.name)}">${esc(b.name)}</button>`}).join("")}
     </div></div></div>`;
-  $("#map").querySelectorAll("[data-mi]").forEach(x=>x.onclick=()=>{mapIdx=+x.dataset.mi;render()});
-  $("#map").querySelectorAll("[data-z]").forEach(x=>x.onclick=()=>{mapZoom=Math.max(100,Math.min(600,mapZoom+(+x.dataset.z)*50));ls.set("expo-mapzoom",String(mapZoom));render()});
+  $("#map").querySelectorAll("[data-mi]").forEach(x=>x.onclick=()=>{mapIdx=+x.dataset.mi;mapZoom=100;render()});
+  $("#map").querySelectorAll("[data-z]").forEach(x=>x.onclick=()=>{mapZoom=Math.max(100,Math.min(600,mapZoom+(+x.dataset.z)*50));render()});
   $("#pinSel").onchange=e=>{if(e.target.value){placing=e.target.value;render()}};
   const fit=()=>{const mw=$("#map .mapwrap");if(mw)mw.style.setProperty("--maptop",Math.max(0,mw.getBoundingClientRect().top+scrollY)+"px");const box=$("#map .mapbox"),im=$("#map .mapin img");if(!box||!im||!im.naturalWidth)return;
-    const w=Math.min(box.clientWidth,box.clientHeight*im.naturalWidth/im.naturalHeight);$("#map .mapin").style.width=Math.round(w*mapZoom/100)+"px"};
+    const w=Math.min(box.clientWidth,box.clientHeight*im.naturalWidth/im.naturalHeight);$("#map .mapin").style.width=Math.floor(w*mapZoom/100-(mapZoom===100?2:0))+"px"};
   const mi=$("#map .mapin img");if(mi.complete)fit();else mi.onload=fit;window.onresize=fit;
   $("#map").querySelectorAll("[data-pb]").forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing)return;closeMap();const el=document.getElementById("b-"+x.dataset.pb);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
   if(pb){$("#placeX").onclick=()=>{placing=null;render()};
@@ -422,7 +422,7 @@ function renderMap(ev){
 }
 const allItemsB=b=>b.groups.flatMap(g=>g.items);
 function closeMap(){mapOpen=false;placing=null;render()}
-$("#mapBtn").onclick=()=>{if(mapOpen)return;mapOpen=true;placing=null;render()};
+$("#mapBtn").onclick=()=>{if(mapOpen)return;mapOpen=true;mapZoom=100;placing=null;render()};
 $("#listBtn").onclick=()=>{if(mapOpen||placing)closeMap()};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&(mapOpen||placing)&&!document.querySelector("dialog[open]"))closeMap()});
 async function shrinkMap(file){
