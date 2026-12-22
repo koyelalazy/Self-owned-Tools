@@ -65,6 +65,21 @@ header img{width:40px;height:40px;border-radius:10px}
 .route .stop.done{background:var(--got-soft);border-color:var(--got);color:var(--got);text-decoration:line-through}
 .route .arr{color:var(--muted);font-size:12px;padding:0 2px}
 
+.mapwrap{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden}
+.maptb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.maptb b{flex:1;min-width:0}
+.mapbox{overflow:auto;max-height:75dvh;-webkit-overflow-scrolling:touch;background:#fff}
+.mapin{position:relative;margin:0 auto}
+.mapin img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.mapin.placing{cursor:crosshair}
+.pin{position:absolute;transform:translate(-50%,-100%);border:2px solid #fff;background:var(--accent);color:#fff;border-radius:10px 10px 10px 2px;padding:1px 7px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35);max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.pin.done{background:#9aa0b8}
+.pin.hot{background:var(--must)}
+.placebar{background:var(--gift-soft);color:var(--ink);padding:8px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
+.placebar span{flex:1}
+.maplist .m{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.maplist .m img{width:48px;height:48px;object-fit:cover;border-radius:6px}
+.maplist .m input{flex:1}
 .booth{background:var(--paper);border:1px solid var(--line);border-radius:16px;margin:12px 0;overflow:hidden;scroll-margin-top:56px}
 .booth.done{opacity:.72}
 .bh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--accent-soft)}
@@ -73,7 +88,7 @@ header img{width:40px;height:40px;border-radius:10px}
 .bh .tot{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
 .bh .tot b{color:var(--ink)}
 .smallbtn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:4px 10px;font-size:13px;white-space:nowrap}
-.donebtn.on{background:var(--got);border-color:var(--got);color:#fff}
+#mapBtn.on,.donebtn.on{background:var(--got);border-color:var(--got);color:#fff}
 .bnote{padding:6px 12px 0;font-size:13px;color:var(--muted);white-space:pre-wrap}
 .blinks{padding:2px 12px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
 .grp{padding:6px 12px 8px}
@@ -168,9 +183,11 @@ dialog textarea{min-height:70px;resize:vertical}
 <div id="evLinks" class="evlinks"></div>
 <div class="sum" id="sum"></div>
 <div id="route"></div>
+<div id="map"></div>
 <div class="bar">
   <div class="chips" id="stFilter"><button data-v="all" class="on">全部</button><button data-v="todo">還沒買</button><button data-v="got">已買</button></div>
   <div class="chips" id="dayFilter" hidden></div>
+  <button class="smallbtn" id="mapBtn" style="padding:6px 12px">🗺 地圖</button>
   <input type="search" id="q" placeholder="搜尋">
 </div>
 <div id="list"></div>
@@ -205,6 +222,7 @@ dialog textarea{min-height:70px;resize:vertical}
   <label>分區和滿額贈<span class="hint">同一攤有不同館或不同滿額贈時，分成好幾區。滿額贈寫法例：「滿499贈迷你扇子(最多贈送6份)」「滿額 NT$299 贈小卡(不累贈)」，會自動算份數。</span></label>
   <div class="glist" id="b-groups"></div>
   <button type="button" class="smallbtn" id="b-addg" style="align-self:flex-start">＋ 分區</button>
+  <div class="two"><button type="button" class="btn" id="b-pin">📍 釘在地圖上</button><button type="button" class="btn" id="b-unpin">移除地圖釘子</button></div>
   <div class="two"><button type="button" class="btn" id="b-up">↑ 往前移</button><button type="button" class="btn" id="b-down">↓ 往後移</button></div>
   <div class="acts"><button type="button" class="btn danger" id="b-del">刪除攤位</button><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="b-save">儲存</button></div>
 </form></dialog>
@@ -216,6 +234,9 @@ dialog textarea{min-height:70px;resize:vertical}
   <label>日期（一天一個，用逗號分開，會變成「哪一天」的選項）<input id="e-days" placeholder="7/23, 7/24" autocomplete="off"></label>
   <label>網址（一行一個，可在前面加名稱和空白：「YT https://…」）<textarea id="e-links"></textarea></label>
   <label>路線（一行一個人，「名字: 攤位 > 攤位 > 攤位」）<textarea id="e-route" placeholder="ㄅㄅ: 東立 > 木棉花 > 青文 > 角川&#10;ㄌㄌ: 平心/知翎 > 深空 > 尖端"></textarea></label>
+  <label>會場地圖（平面圖，可以放好幾張）</label>
+  <div class="maplist" id="e-maps"></div>
+  <input type="file" id="e-mapfile" accept="image/*" multiple>
   <label>預算（可不填）<input id="e-budget" type="number" inputmode="numeric" min="0"></label>
   <div class="acts"><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="e-save">儲存</button></div>
 </form></dialog>
@@ -308,7 +329,7 @@ function render(){
   $("#vendorNames").innerHTML=data.vendors.map(v=>`<option value="${esc(v.name)}">`).join("");
   $("#addBooth").hidden=!ev;
   if(!ev){
-    $("#evSub").textContent="";$("#evLinks").innerHTML="";$("#sum").innerHTML="";$("#route").innerHTML="";$("#dayFilter").hidden=true;
+    $("#evSub").textContent="";$("#evLinks").innerHTML="";$("#sum").innerHTML="";$("#route").innerHTML="";$("#map").innerHTML="";$("#dayFilter").hidden=true;
     $("#list").innerHTML=`<div class="empty"><p>還沒有任何漫博。</p><p><button class="btn primary" id="e0">＋ 新增這次漫博</button></p><p class="hint">已經有其他裝置的資料？按右上角「⬇ 下載」。<br>原本用 Google 試算表？新增後在選單按「從試算表貼上匯入」。</p></div>`;
     $("#e0").onclick=()=>openEvent(null);return;
   }
@@ -323,6 +344,7 @@ function render(){
   const findBooth=s=>{const k=s.replace(/\s/g,"");return ev.booths.find(b=>b.name.replace(/\s/g,"")===k)||ev.booths.find(b=>{const n=b.name.replace(/\s/g,"");return n&&(n.includes(k)||k.includes(n))})};
   $("#route").innerHTML=(ev.routes||[]).length?`<div class="route">${ev.routes.map(r=>`<div class="r"><span class="who">${esc(r.who)}</span>${r.stops.map((s,k)=>{const b=findBooth(s);return (k?`<span class="arr">→</span>`:"")+`<button class="stop${b&&b.done?" done":""}" data-b="${b?b.id:""}">${esc(s)}</button>`}).join("")}</div>`).join("")}</div>`:"";
   $("#route").querySelectorAll(".stop").forEach(x=>x.onclick=()=>{const el=document.getElementById("b-"+x.dataset.b);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});else toast("找不到這個攤位")});
+  renderMap(ev);
   // day chips
   const days=ev.days||[];$("#dayFilter").hidden=!days.length;if(days.length&&dayF&&!days.includes(dayF))dayF="";
   $("#dayFilter").innerHTML=days.length?`<button data-v=""${dayF?"":` class="on"`}>每天</button>`+days.map(d=>`<button data-v="${esc(d)}"${dayF===d?` class="on"`:""}>${esc(d)}</button>`).join(""):"";
@@ -369,6 +391,39 @@ function render(){
 }
 const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return "連結"}};
 function findItem(id){const ev=cur();for(const b of ev.booths)for(const g of b.groups){const i=g.items.find(x=>x.id===id);if(i)return {b,g,i}}return null}
+
+/* ---------- map ---------- */
+let mapOpen=ls.get("expo-mapopen")==="1",mapIdx=0,mapZoom=+(ls.get("expo-mapzoom")||100),placing=null;
+function renderMap(ev){
+  const maps=ev.maps||[];$("#mapBtn").classList.toggle("on",mapOpen);
+  if(!mapOpen&&!placing){$("#map").innerHTML="";return}
+  if(!maps.length){$("#map").innerHTML=`<div class="mapwrap"><div class="maptb"><b>這次還沒有地圖</b><button class="smallbtn" id="mapAdd">＋ 加平面圖</button></div></div>`;$("#mapAdd").onclick=()=>openEvent(ev);return}
+  if(mapIdx>=maps.length)mapIdx=0;const m=maps[mapIdx];
+  const pins=ev.booths.filter(b=>b.pin&&b.pin.m===m.id);
+  const pb=placing&&ev.booths.find(b=>b.id===placing);
+  $("#map").innerHTML=`<div class="mapwrap">
+    ${pb?`<div class="placebar"><span>點地圖上「<b>${esc(pb.name)}</b>」的位置</span><button class="smallbtn" id="placeX">取消</button></div>`:""}
+    <div class="maptb">${maps.length>1?`<div class="chips">${maps.map((x,k)=>`<button data-mi="${k}"${k===mapIdx?` class="on"`:""}>${esc(x.name||"地圖"+(k+1))}</button>`).join("")}</div>`:`<b>${esc(m.name||"會場地圖")}</b>`}
+      <span class="hint">${pins.length} 攤有釘</span>
+      <button class="smallbtn" data-z="-1">－</button><button class="smallbtn" data-z="1">＋</button></div>
+    <div class="mapbox"><div class="mapin${pb?" placing":""}" style="width:${mapZoom}%"><img src="${esc(safeUrl(m.img))}" alt="會場地圖" draggable="false">
+      ${pins.map(b=>{const left=allItemsB(b).filter(i=>!i.got&&i.lvl!=="opt").length;return `<button class="pin${b.done?" done":left&&allItemsB(b).some(i=>!i.got&&i.lvl==="must")?" hot":""}" data-pb="${b.id}" style="left:${b.pin.x*100}%;top:${b.pin.y*100}%" title="${esc(b.name)}">${esc(b.name)}${left&&!b.done?` ${left}`:""}</button>`}).join("")}
+    </div></div></div>`;
+  $("#map").querySelectorAll("[data-mi]").forEach(x=>x.onclick=()=>{mapIdx=+x.dataset.mi;render()});
+  $("#map").querySelectorAll("[data-z]").forEach(x=>x.onclick=()=>{mapZoom=Math.max(100,Math.min(400,mapZoom+(+x.dataset.z)*50));ls.set("expo-mapzoom",String(mapZoom));render()});
+  $("#map").querySelectorAll("[data-pb]").forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing)return;const el=document.getElementById("b-"+x.dataset.pb);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
+  if(pb){$("#placeX").onclick=()=>{placing=null;render()};
+    $("#map .mapin img").onclick=e=>{const r=e.target.getBoundingClientRect();pb.pin={m:m.id,x:+((e.clientX-r.left)/r.width).toFixed(4),y:+((e.clientY-r.top)/r.height).toFixed(4)};placing=null;persist();render();toast("已釘上「"+pb.name+"」")};
+    document.getElementById("map").scrollIntoView({behavior:"smooth",block:"start"})}
+}
+const allItemsB=b=>b.groups.flatMap(g=>g.items);
+$("#mapBtn").onclick=()=>{mapOpen=!mapOpen;ls.set("expo-mapopen",mapOpen?"1":null);render();if(mapOpen)document.getElementById("map").scrollIntoView({behavior:"smooth",block:"start"})};
+async function shrinkMap(file){
+  const url=URL.createObjectURL(file);
+  try{const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=url});
+    const s=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.78)}finally{URL.revokeObjectURL(url)}
+}
 
 $("#list").addEventListener("click",e=>{
   const t=e.target.closest("[data-ck],[data-lv],[data-ei],[data-eb],[data-done],[data-addi],[data-stop]");if(!t)return;
@@ -436,7 +491,7 @@ function openBooth(id,name){
   editB={id,b};$("#b-title").textContent=id?"編輯攤位":"新增攤位";
   $("#b-name").value=b.name;$("#b-no").value=b.no||"";$("#b-note").value=b.note||"";
   const gl=$("#b-groups");gl.innerHTML="";b.groups.forEach(g=>gl.appendChild(groupRow(g)));
-  $("#b-del").hidden=!id;$("#b-up").parentElement.hidden=!id;$("#boothDlg").showModal();if(!id&&!name)$("#b-name").focus();
+  $("#b-del").hidden=!id;$("#b-up").parentElement.hidden=!id;$("#b-pin").parentElement.hidden=!id;$("#b-unpin").hidden=!b.pin;$("#b-pin").textContent=b.pin?"📍 重新釘":"📍 釘在地圖上";$("#boothDlg").showModal();if(!id&&!name)$("#b-name").focus();
 }
 $("#b-addg").onclick=()=>$("#b-groups").appendChild(groupRow(newGroup()));
 function saveBooth(){
@@ -452,6 +507,9 @@ function saveBooth(){
 $("#b-save").onclick=()=>{if(saveBooth()){$("#boothDlg").close();render();if(!editB.id)setTimeout(()=>document.getElementById("b-"+editB.b.id)?.scrollIntoView({behavior:"smooth"}),50)}};
 $("#b-del").onclick=()=>{const ev=cur(),b=editB.b,n=b.groups.reduce((s,g)=>s+g.items.length,0);if(!confirm(`刪除「${b.name}」${n?`和裡面 ${n} 個品項`:""}？`))return;ev.booths.splice(ev.booths.indexOf(b),1);persist();$("#boothDlg").close();render()};
 function moveBooth(d){const ev=cur(),a=ev.booths,k=a.indexOf(editB.b),j=k+d;if(j<0||j>=a.length)return;[a[k],a[j]]=[a[j],a[k]];persist();render();toast(d<0?"往前移了":"往後移了")}
+$("#b-pin").onclick=()=>{const ev=cur();if(!(ev.maps||[]).length){toast("先在「這次的名稱、日期、路線」加平面圖");return}if(!saveBooth())return;$("#boothDlg").close();placing=editB.b.id;mapOpen=true;ls.set("expo-mapopen","1");
+  const k=editB.b.pin?(ev.maps||[]).findIndex(m=>m.id===editB.b.pin.m):-1;if(k>=0)mapIdx=k;render()};
+$("#b-unpin").onclick=()=>{delete editB.b.pin;persist();$("#b-unpin").hidden=true;$("#b-pin").textContent="📍 釘在地圖上";render();toast("已移除釘子")};
 $("#b-up").onclick=()=>moveBooth(-1);$("#b-down").onclick=()=>moveBooth(1);
 $("#addBooth").onclick=()=>openBooth(null);
 
@@ -464,15 +522,24 @@ function openEvent(ev){
   $("#e-links").value=ev?(ev.links||[]).map(l=>(l.t?l.t+" ":"")+l.u).join("\n"):"";
   $("#e-route").value=ev?(ev.routes||[]).map(r=>r.who+": "+r.stops.join(" > ")).join("\n"):"";
   $("#e-budget").value=ev&&ev.budget?ev.budget:"";
+  editMaps=JSON.parse(JSON.stringify(ev&&ev.maps||[]));renderEMaps();$("#e-mapfile").value="";
   $("#evDlg").showModal();
 }
 const parseLinks=t=>t.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>{const m=/^(.*?)\s*(https?:\/\/\S+)$/.exec(s);return m?{t:m[1],u:m[2]}:null}).filter(Boolean);
 const parseRoutes=t=>t.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>{const m=/^([^:：]+)[:：](.*)$/.exec(s);const who=m?m[1].trim():"";const stops=(m?m[2]:s).split(/\s*(?:>|→|＞|->)\s*/).map(x=>x.trim()).filter(Boolean);return {who,stops}}).filter(r=>r.stops.length);
+let editMaps=[];
+function renderEMaps(){
+  $("#e-maps").innerHTML=editMaps.map((m,k)=>`<div class="m"><img src="${esc(safeUrl(m.img))}" alt=""><input data-mn="${k}" value="${esc(m.name||"")}" placeholder="名稱（例：一館）"><button type="button" class="smallbtn" data-md="${k}">刪除</button></div>`).join("");
+  $("#e-maps").querySelectorAll("[data-mn]").forEach(x=>x.oninput=()=>{editMaps[+x.dataset.mn].name=x.value});
+  $("#e-maps").querySelectorAll("[data-md]").forEach(x=>x.onclick=()=>{if(!confirm("刪除這張地圖？釘在上面的攤位釘子也會不見。"))return;editMaps.splice(+x.dataset.md,1);renderEMaps()});
+}
+$("#e-mapfile").onchange=async e=>{for(const f of e.target.files){try{editMaps.push({id:uid(),name:f.name.replace(/\.[^.]+$/,""),img:await shrinkMap(f)})}catch(err){toast("讀不了 "+f.name)}}e.target.value="";renderEMaps()};
 $("#e-save").onclick=()=>{
   const name=$("#e-name").value.trim();if(!name){toast("請填名稱");return}
   const ev=editE||newEvent(name);
   ev.name=name;ev.days=$("#e-days").value.split(/[,，、\s]+/).map(s=>s.trim()).filter(Boolean);
   ev.links=parseLinks($("#e-links").value);ev.routes=parseRoutes($("#e-route").value);ev.budget=+$("#e-budget").value||0;
+  ev.maps=editMaps;const ids=new Set(editMaps.map(m=>m.id));ev.booths.forEach(b=>{if(b.pin&&!ids.has(b.pin.m))delete b.pin});
   if(!editE){data.events.unshift(ev);curId=ev.id;ls.set(CUR_KEY,curId)}
   persist();$("#evDlg").close();render();
 };
