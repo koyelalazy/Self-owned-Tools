@@ -164,7 +164,6 @@ dialog textarea{min-height:70px;resize:vertical}
 <header>
   <img src="icon-192.png" alt="">
   <div class="evsel"><select id="evSel" aria-label="選擇漫博"></select><small id="evSub"></small></div>
-  <button class="iconbtn" id="mapBtn" title="會場地圖" aria-label="會場地圖">🗺</button>
   <button class="iconbtn" id="upBtn" title="把這台的資料放上雲端">⬆<span class="lbl"> 上傳</span></button>
   <button class="iconbtn" id="downBtn" title="用雲端的資料取代這台">⬇<span class="lbl"> 下載</span></button>
   <div class="menuwrap"><button class="iconbtn" id="menuBtn" aria-label="選單">☰</button>
@@ -183,6 +182,7 @@ dialog textarea{min-height:70px;resize:vertical}
       <button id="m-del" style="color:#d23b3b">刪除這次漫博</button>
     </div>
   </div>
+  <button class="iconbtn" id="mapBtn" title="會場地圖" aria-label="會場地圖"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button>
 </header>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <div id="evLinks" class="evlinks"></div>
