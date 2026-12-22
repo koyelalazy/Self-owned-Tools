@@ -213,6 +213,7 @@ dialog textarea{min-height:70px;resize:vertical}
   <label>圖片（貼上網址，或在這個視窗按 Ctrl+V 貼圖、或選檔案）<input id="i-img" placeholder="https://…jpg" autocomplete="off"></label>
   <div class="imgprev"><img id="i-imgp" alt="" hidden><input type="file" id="i-file" accept="image/*" style="max-width:220px"><button type="button" class="smallbtn" id="i-noimg">移除圖片</button></div>
   <label>移到<select id="i-grp"></select></label>
+  <div class="two" id="i-mv"><button type="button" class="btn" id="i-up">↑ 往上移</button><button type="button" class="btn" id="i-down">↓ 往下移</button></div>
   <div class="acts"><button type="button" class="btn danger" id="i-del">刪除</button><button type="button" class="btn" id="i-copy">複製</button><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="i-save">儲存</button></div>
 </form></dialog>
 
@@ -469,7 +470,7 @@ function openItem(id,bid,gid){
   $("#i-img").value=/^data:/.test(i.img||"")?"":(i.img||"");$("#i-got").checked=!!i.got;setLv(i.lvl||"want");
   $("#i-day").innerHTML=`<option value="">不限</option>`+(ev.days||[]).map(d=>`<option${i.day===d?" selected":""}>${esc(d)}</option>`).join("");
   $("#i-grp").innerHTML=ev.booths.flatMap(bb=>bb.groups.map(gg=>`<option value="${bb.id}|${gg.id}"${gg===g?" selected":""}>${esc(bb.name+(gg.title?"・"+gg.title:""))}</option>`)).join("");
-  $("#i-del").hidden=!id;$("#i-copy").hidden=!id;showImg();$("#i-file").value="";$("#itemDlg").showModal();if(!id)$("#i-name").focus();
+  $("#i-del").hidden=!id;$("#i-copy").hidden=!id;$("#i-mv").hidden=!id;showImg();$("#i-file").value="";$("#itemDlg").showModal();if(!id)$("#i-name").focus();
 }
 $("#i-img").oninput=()=>{editI.imgData="";showImg()};
 $("#i-noimg").onclick=()=>{$("#i-img").value="";editI.imgData="";showImg()};
@@ -491,6 +492,9 @@ $("#i-save").onclick=()=>{
   if(!id||ng!==g)ng.items.push(i);
   persist();$("#itemDlg").close();render();
 };
+function moveItem(d){const f=findItem(editI.i.id);if(!f)return;const a=f.g.items,k=a.indexOf(f.i),n=k+d;
+  if(n<0||n>=a.length){toast(d<0?"已經在最上面":"已經在最下面");return}a.splice(k,1);a.splice(n,0,f.i);persist();render();toast(d<0?"往上移了":"往下移了")}
+$("#i-up").onclick=()=>moveItem(-1);$("#i-down").onclick=()=>moveItem(1);
 $("#i-copy").onclick=()=>{const src=editI.i;$("#i-save").onclick();if($("#itemDlg").open)return;
   const f=findItem(src.id);if(!f)return;const c=JSON.parse(JSON.stringify(src));c.id=uid();c.got=false;
   f.g.items.splice(f.g.items.indexOf(src)+1,0,c);persist();render();openItem(c.id);$("#i-title").textContent="複製的品項・"+(f.b.name||"");$("#i-name").focus();$("#i-name").select()};
