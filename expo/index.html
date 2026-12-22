@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f3f4fb">
+<title>漫博採購清單</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* One page per 漫博 (event): route strip, then one card per booth (攤位) with groups (each group has its own 滿額贈 rule) and items.
+   Data lives in localStorage; manual ⬆/⬇ to Self-owned-Data/expo.json (never automatic, never merged). */
+:root{
+  --bg:#f3f4fb; --paper:#fff; --ink:#1f2340; --muted:#6c7094; --line:#e0e2ef;
+  --accent:#4a55d6; --accent-soft:#e6e8fb; --got:#1f9d74; --got-soft:#dcf3ea;
+  --must:#e0463c; --must-soft:#fde4e1; --opt:#8a8fae; --opt-soft:#eceef5; --gift:#d98a00; --gift-soft:#fff1d4;
+}
+@media (prefers-color-scheme: dark){:root{
+  --bg:#14162a; --paper:#1d2038; --ink:#eceefa; --muted:#a2a6c4; --line:#2f3354;
+  --accent:#8b94ff; --accent-soft:#2b2f5c; --got:#45c79c; --got-soft:#1b3a31;
+  --must:#ff7b70; --must-soft:#4a2421; --opt:#9a9fc0; --opt-soft:#2a2d48; --gift:#ffb84d; --gift-soft:#43361a; color-scheme:dark}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;font-size:15px;line-height:1.5;
+  padding:14px max(14px,env(safe-area-inset-right,0px)) 110px max(14px,env(safe-area-inset-left,0px))}
+.wrap{max-width:860px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--accent)}
+header{display:flex;align-items:center;gap:8px}
+header img{width:40px;height:40px;border-radius:10px}
+.evsel{flex:1;min-width:0}
+.evsel select{width:100%;font-size:clamp(17px,4.4vw,22px);font-weight:900;border:0;background:transparent;padding:2px 0;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
+.evsel small{display:block;font-size:12.5px;color:var(--muted)}
+.iconbtn{min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;position:relative;white-space:nowrap}
+.iconbtn.dirty{border-color:var(--accent);color:var(--accent);font-weight:700}
+.iconbtn.err{border-color:#d23b3b;color:#d23b3b}
+@media (max-width:560px){.iconbtn .lbl{display:none}}
+.menuwrap{position:relative}
+#menu{position:absolute;right:0;top:46px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:6px;z-index:30;min-width:200px;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+#menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;border-radius:8px}
+#menu button:hover{background:var(--accent-soft)}
+#menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+
+.sum{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}
+.sum .k{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:13px;color:var(--muted)}
+.sum .k b{display:block;font-size:18px;color:var(--ink)}
+.sum .k.got b{color:var(--got)}
+.evlinks{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin:4px 0}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 0}
+.chips{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--paper);overflow:hidden}
+.chips button{border:0;background:none;padding:6px 12px;font-size:13.5px}
+.chips button.on{background:var(--accent);color:#fff}
+.bar input[type=search]{flex:1;min-width:120px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--paper)}
+
+.route{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:8px 0}
+.route .r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;padding:3px 0}
+.route .r+.r{border-top:1px dashed var(--line)}
+.route .who{font-weight:900;min-width:44px;margin-right:6px}
+.route .stop{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:1px 10px;font-size:13.5px}
+.route .stop.done{background:var(--got-soft);border-color:var(--got);color:var(--got);text-decoration:line-through}
+.route .arr{color:var(--muted);font-size:12px;padding:0 2px}
+
+.booth{background:var(--paper);border:1px solid var(--line);border-radius:16px;margin:12px 0;overflow:hidden;scroll-margin-top:56px}
+.booth.done{opacity:.72}
+.bh{display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--accent-soft)}
+.bh h2{margin:0;font-size:18px;font-weight:900;flex:1;min-width:0;cursor:pointer}
+.bh h2 small{font-size:12.5px;font-weight:500;color:var(--muted);margin-left:6px}
+.bh .tot{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
+.bh .tot b{color:var(--ink)}
+.smallbtn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:4px 10px;font-size:13px;white-space:nowrap}
+.donebtn.on{background:var(--got);border-color:var(--got);color:#fff}
+.bnote{padding:6px 12px 0;font-size:13px;color:var(--muted);white-space:pre-wrap}
+.blinks{padding:2px 12px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.grp{padding:6px 12px 8px}
+.grp+.grp{border-top:1px solid var(--line)}
+.gh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 0}
+.gh .gt{font-weight:700}
+.gh .promo{font-size:13px;color:var(--gift);background:var(--gift-soft);border-radius:8px;padding:1px 8px}
+.gift{font-size:12.5px;color:var(--muted);margin:2px 0 4px}
+.gift b{color:var(--gift)}
+.gift .meter{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:3px}
+.gift .meter i{display:block;height:100%;background:var(--gift)}
+.it{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}
+.it:first-of-type{border-top:0}
+.ck{flex:none;width:34px;height:34px;border-radius:10px;border:2px solid var(--line);background:var(--paper);display:flex;align-items:center;justify-content:center;font-size:20px;color:transparent;padding:0}
+.it.got .ck{background:var(--got);border-color:var(--got);color:#fff}
+.it .th{flex:none;width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--bg)}
+.it .main{flex:1;min-width:0;cursor:pointer}
+.it .nm{font-weight:500;word-break:break-word}
+.it.got .nm{color:var(--muted)}
+.it.opt .nm{color:var(--muted)}
+.it .sub{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 8px}
+.it .sub a{text-decoration:none}
+.it .pr{flex:none;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
+.it .pr b{display:block;font-size:15px;color:var(--ink)}
+.lv{font-size:11.5px;font-weight:700;border-radius:6px;padding:0 6px;margin-right:4px;border:0;vertical-align:1px}
+.lv.must{background:var(--must-soft);color:var(--must)}
+.lv.want{background:var(--accent-soft);color:var(--accent)}
+.lv.opt{background:var(--opt-soft);color:var(--opt)}
+.daytag{background:var(--gift-soft);color:var(--gift);border-radius:6px;padding:0 6px}
+.addrow{display:flex;gap:8px;padding:4px 0 2px}
+.addrow button{border:1px dashed var(--line);background:none;border-radius:10px;padding:4px 10px;font-size:13px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(20px + env(safe-area-inset-bottom,0px));height:52px;border-radius:26px;border:0;background:var(--accent);color:#fff;font-weight:700;padding:0 20px;box-shadow:0 6px 18px rgba(40,40,120,.3);z-index:20}
+
+dialog{border:0;border-radius:18px;padding:0;background:var(--paper);color:var(--ink);width:min(480px,calc(100vw - 20px));max-height:calc(100dvh - 20px)}
+dialog::backdrop{background:rgba(10,12,40,.45)}
+dialog form{padding:18px;display:flex;flex-direction:column;gap:10px}
+dialog h3{margin:0;font-size:18px}
+dialog label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+dialog label.inline{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+dialog input,dialog select,dialog textarea{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink);font-size:15px;width:100%;min-width:0}
+dialog input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
+dialog textarea{min-height:70px;resize:vertical}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.hint{font-size:12.5px;color:var(--muted);margin:0}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 14px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:#d23b3b;margin-right:auto}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--bg);padding:7px 4px;font-size:14px}
+.seg button.on{background:var(--accent);color:#fff}
+.imgprev{display:flex;align-items:center;gap:10px}
+.imgprev img{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--bg)}
+.glist .g{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.glist .g .row{display:flex;gap:8px;align-items:center}
+.vlist{display:flex;flex-direction:column;gap:6px;max-height:50dvh;overflow:auto}
+.vlist .v{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.vlist .v b{flex:1;min-width:0}
+.vlist .v small{color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:999px;font-size:13px;z-index:60;max-width:calc(100vw - 32px)}
+#s-qr svg{width:220px;height:220px;display:block;margin:0 auto;background:#fff}
+#s-cam{width:100%;border-radius:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <img src="icon-192.png" alt="">
+  <div class="evsel"><select id="evSel" aria-label="選擇漫博"></select><small id="evSub"></small></div>
+  <button class="iconbtn" id="upBtn" title="把這台的資料放上雲端">⬆<span class="lbl"> 上傳</span></button>
+  <button class="iconbtn" id="downBtn" title="用雲端的資料取代這台">⬇<span class="lbl"> 下載</span></button>
+  <div class="menuwrap"><button class="iconbtn" id="menuBtn" aria-label="選單">☰</button>
+    <div id="menu" hidden>
+      <button id="m-new">＋ 新的漫博（空白）</button>
+      <button id="m-copy">⧉ 用這次複製一個新的</button>
+      <button id="m-edit">✎ 這次的名稱、日期、路線</button>
+      <hr>
+      <button id="m-vendors">🏢 參展廠商名冊</button>
+      <button id="m-paste">📋 從試算表貼上匯入</button>
+      <hr>
+      <button id="m-export">備份成檔案</button>
+      <button id="m-import">從備份檔還原</button>
+      <button id="m-sync">雲端設定</button>
+      <hr>
+      <button id="m-del" style="color:#d23b3b">刪除這次漫博</button>
+    </div>
+  </div>
+</header>
+<input type="file" id="importFile" accept=".json,application/json" hidden>
+<div id="evLinks" class="evlinks"></div>
+<div class="sum" id="sum"></div>
+<div id="route"></div>
+<div class="bar">
+  <div class="chips" id="stFilter"><button data-v="all" class="on">全部</button><button data-v="todo">還沒買</button><button data-v="got">已買</button></div>
+  <div class="chips" id="dayFilter" hidden></div>
+  <input type="search" id="q" placeholder="搜尋">
+</div>
+<div id="list"></div>
+</div>
+<button class="fab" id="addBooth">＋ 攤位</button>
+
+<dialog id="itemDlg"><form method="dialog" novalidate>
+  <h3 id="i-title">品項</h3>
+  <label>名稱<input id="i-name" autocomplete="off"></label>
+  <div class="three">
+    <label>數量<input id="i-qty" type="number" inputmode="numeric" min="0"></label>
+    <label>單價<input id="i-price" type="number" inputmode="numeric" min="0"></label>
+    <label>哪一天<select id="i-day"></select></label>
+  </div>
+  <label>程度<div class="seg" id="i-lv"><button type="button" data-v="must">必買</button><button type="button" data-v="want">想要</button><button type="button" data-v="opt">非必要</button></div></label>
+  <label class="inline"><input type="checkbox" id="i-got"> 已買到</label>
+  <label>連結<input id="i-link" type="url" placeholder="https://" autocomplete="off"></label>
+  <label>備註<input id="i-note" placeholder="例：有首刷買首刷、單個 $130" autocomplete="off"></label>
+  <label>圖片（貼上網址，或在這個視窗按 Ctrl+V 貼圖、或選檔案）<input id="i-img" placeholder="https://…jpg" autocomplete="off"></label>
+  <div class="imgprev"><img id="i-imgp" alt="" hidden><input type="file" id="i-file" accept="image/*" style="max-width:220px"><button type="button" class="smallbtn" id="i-noimg">移除圖片</button></div>
+  <label>移到<select id="i-grp"></select></label>
+  <div class="acts"><button type="button" class="btn danger" id="i-del">刪除</button><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="i-save">儲存</button></div>
+</form></dialog>
+
+<dialog id="boothDlg"><form method="dialog" novalidate>
+  <h3 id="b-title">攤位</h3>
+  <div class="two">
+    <label>廠商名稱<input id="b-name" list="vendorNames" autocomplete="off"></label>
+    <label>攤位號碼<input id="b-no" placeholder="例：B01" autocomplete="off"></label>
+  </div>
+  <label>優惠／資訊（一行一則，網址會變成連結）<textarea id="b-note" placeholder="https://…&#10;滿1000元贈雙面塑膠大提袋"></textarea></label>
+  <label>分區和滿額贈<span class="hint">同一攤有不同館或不同滿額贈時，分成好幾區。滿額贈寫法例：「滿499贈迷你扇子(最多贈送6份)」「滿額 NT$299 贈小卡(不累贈)」，會自動算份數。</span></label>
+  <div class="glist" id="b-groups"></div>
+  <button type="button" class="smallbtn" id="b-addg" style="align-self:flex-start">＋ 分區</button>
+  <div class="two"><button type="button" class="btn" id="b-up">↑ 往前移</button><button type="button" class="btn" id="b-down">↓ 往後移</button></div>
+  <div class="acts"><button type="button" class="btn danger" id="b-del">刪除攤位</button><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="b-save">儲存</button></div>
+</form></dialog>
+<datalist id="vendorNames"></datalist>
+
+<dialog id="evDlg"><form method="dialog" novalidate>
+  <h3 id="e-title">這次漫博</h3>
+  <label>名稱<input id="e-name" placeholder="例：2026 夏季漫博" autocomplete="off"></label>
+  <label>日期（一天一個，用逗號分開，會變成「哪一天」的選項）<input id="e-days" placeholder="7/23, 7/24" autocomplete="off"></label>
+  <label>網址（一行一個，可在前面加名稱和空白：「YT https://…」）<textarea id="e-links"></textarea></label>
+  <label>路線（一行一個人，「名字: 攤位 > 攤位 > 攤位」）<textarea id="e-route" placeholder="ㄅㄅ: 東立 > 木棉花 > 青文 > 角川&#10;ㄌㄌ: 平心/知翎 > 深空 > 尖端"></textarea></label>
+  <label>預算（可不填）<input id="e-budget" type="number" inputmode="numeric" min="0"></label>
+  <div class="acts"><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="e-save">儲存</button></div>
+</form></dialog>
+
+<dialog id="vendDlg"><form method="dialog" novalidate>
+  <h3>參展廠商名冊</h3>
+  <p class="hint">每次漫博都會用到的廠商和官網，按「＋這次」就會在這次加一個攤位。</p>
+  <div class="vlist" id="v-list"></div>
+  <div class="two"><input id="v-name" placeholder="廠商名稱" autocomplete="off"><input id="v-link" placeholder="官網或粉專網址" autocomplete="off"></div>
+  <div class="acts"><button type="button" class="btn" id="v-add">加入名冊</button><button type="button" class="btn primary" data-close>關閉</button></div>
+</form></dialog>
+
+<dialog id="pasteDlg"><form method="dialog" novalidate>
+  <h3>從試算表貼上匯入</h3>
+  <p class="hint">在 Google 試算表的那一頁按 Ctrl+A 全選、Ctrl+C 複製，再貼到下面。會照你原本的格式（廠商標題、願望清單、✔︎、數量、價錢、連結、優惠、路線）建立攤位。同一個漫博的第二天分頁，再貼一次並選另一天就好，相同品項會合併。</p>
+  <label>貼到這裡<textarea id="p-text" style="min-height:140px"></textarea></label>
+  <div class="two">
+    <label>匯入到<select id="p-target"></select></label>
+    <label>這一頁是哪一天（可不填）<input id="p-day" placeholder="7/23" autocomplete="off"></label>
+  </div>
+  <label class="inline"><input type="checkbox" id="p-opt"> 這一頁都是「非必要」</label>
+  <label class="inline"><input type="checkbox" id="p-vend"> 這一頁是參展廠商名冊（廠商｜連結）</label>
+  <p class="hint" id="p-prev"></p>
+  <div class="acts"><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="p-go">匯入</button></div>
+</form></dialog>
+
+<dialog id="syncDlg"><form novalidate>
+  <h3>雲端設定</h3>
+  <p class="hint">資料存在你的私人 GitHub 儲存庫（expo.json），和其他小工具用同一組設定，這台已經設定過的話會自動接上。修改只會存在這台裝置；按「⬆ 上傳」才會用這台的資料取代雲端，「⬇ 下載」會用雲端的資料取代這台，不會自動合併。</p>
+  <label>儲存庫<input id="s-repo" placeholder="帳號/儲存庫名稱" autocomplete="off"></label>
+  <label>GitHub 金鑰<input id="s-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+  <div id="s-qrbox" hidden><div id="s-qr"></div><p class="hint">這個 QR code 裡有你的金鑰，掃完就關掉，不要拍照或傳給別人。</p></div>
+  <video id="s-cam" hidden playsinline muted></video>
+  <div class="acts" style="justify-content:flex-start"><button type="button" class="btn" id="s-showqr">給其他裝置掃的 QR code</button><button type="button" class="btn" id="s-scan">掃描 QR code</button></div>
+  <p class="hint" id="syncState"></p>
+  <div class="acts"><button type="button" class="btn danger" id="s-off">停用雲端</button><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="s-save">儲存</button></div>
+</form></dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+function toast(msg){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2400)}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const safeUrl=u=>/^https?:\/\//i.test(u||"")||/^data:image\//.test(u||"")?u:"";
+const money=n=>"$"+Math.round(n||0).toLocaleString("en-US");
+const SITE_URL="https://koyelalazy.github.io/Self-owned-Tools/expo/";
+const DATA_KEY="expo-data",SHA_KEY="expo-sha",DIRTY_KEY="expo-dirty",CUR_KEY="expo-cur";
+document.querySelectorAll("dialog [data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+/* ---------- data ---------- */
+// data = {events:[{id,name,days:[],links:[{t,u}],routes:[{who,stops:[]}],budget,booths:[{id,name,no,note,done,groups:[{id,title,promo,items:[{id,name,qty,price,link,img,note,lvl,got,day}]}]}]}], vendors:[{id,name,link}]}
+let data={events:[],vendors:[]};
+try{const d=JSON.parse(ls.get(DATA_KEY)||"null");if(d&&Array.isArray(d.events))data=d}catch(e){}
+data.vendors=data.vendors||[];
+let curId=ls.get(CUR_KEY);
+const cur=()=>data.events.find(e=>e.id===curId)||data.events[0]||null;
+const dataObj=at=>({events:data.events,vendors:data.vendors,savedAt:at||new Date().toISOString()});
+function persist(){ls.set(DATA_KEY,JSON.stringify(dataObj()));ls.set(DIRTY_KEY,"1");setSyncUI()}
+const newGroup=(title="",promo="")=>({id:uid(),title,promo,items:[]});
+const newBooth=name=>({id:uid(),name:name||"",no:"",note:"",done:false,groups:[newGroup()]});
+const newEvent=name=>({id:uid(),name:name||"新的漫博",days:[],links:[],routes:[],budget:0,booths:[]});
+const allItems=ev=>ev?ev.booths.flatMap(b=>b.groups.flatMap(g=>g.items)):[];
+const amt=i=>(+i.price||0)*(i.qty===""||i.qty==null?1:+i.qty);
+
+/* 滿額贈: read every 「滿 N」 in the promo text; 「最多…N份/次」 caps the count, 「不累贈」 caps it at 1 */
+const CN={一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
+function parsePromo(t){
+  t=String(t||"");const m=/滿(?:額)?\s*(?:NT\$|\$)?\s*(\d{2,6})/.exec(t);if(!m)return null;
+  let max=0;const mx=/(?:最多|上限)[^\d一二兩三四五六七八九十]{0,8}(\d+|[一二兩三四五六七八九十])/.exec(t);if(mx)max=+mx[1]||CN[mx[1]];
+  if(/不累(?:贈|送|計)/.test(t))max=1;
+  return {th:+m[1],max};
+}
+function giftLine(promo,plan,got){
+  const p=parsePromo(promo);if(!p)return "";
+  const n=s=>{const c=Math.floor(s/p.th);return p.max?Math.min(c,p.max):c};
+  const np=n(plan),ng=n(got);
+  let next="";
+  if(!p.max||np<p.max){const need=(np+1)*p.th-plan;next=`，再 ${money(need)} 多 1 份`}else next="，已到上限";
+  const pct=Math.min(100,plan%p.th/p.th*100);
+  return `<div class="gift">預計 ${money(plan)} → <b>${np} 份</b>${next}${got?`　已買 ${money(got)} → <b>${ng} 份</b>`:""}${p.max?`（最多 ${p.max} 份）`:""}
+    ${(!p.max||np<p.max)?`<div class="meter"><i style="width:${pct}%"></i></div>`:""}</div>`;
+}
+
+/* ---------- render ---------- */
+let stF="all",dayF="",qF="";
+function render(){
+  const ev=cur();
+  $("#evSel").innerHTML=data.events.length?data.events.map(e=>`<option value="${e.id}"${ev&&e.id===ev.id?" selected":""}>${esc(e.name)}</option>`).join(""):`<option>漫博採購清單</option>`;
+  $("#vendorNames").innerHTML=data.vendors.map(v=>`<option value="${esc(v.name)}">`).join("");
+  $("#addBooth").hidden=!ev;
+  if(!ev){
+    $("#evSub").textContent="";$("#evLinks").innerHTML="";$("#sum").innerHTML="";$("#route").innerHTML="";$("#dayFilter").hidden=true;
+    $("#list").innerHTML=`<div class="empty"><p>還沒有任何漫博。</p><p><button class="btn primary" id="e0">＋ 新增這次漫博</button></p><p class="hint">已經有其他裝置的資料？按右上角「⬇ 下載」。<br>原本用 Google 試算表？新增後在選單按「從試算表貼上匯入」。</p></div>`;
+    $("#e0").onclick=()=>openEvent(null);return;
+  }
+  $("#evSub").textContent=(ev.days||[]).join("・");
+  $("#evLinks").innerHTML=(ev.links||[]).map(l=>safeUrl(l.u)?`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t||hostOf(l.u))}</a>`:"").join("");
+  // summary
+  const its=allItems(ev),must=its.filter(i=>i.lvl!=="opt"),gotI=its.filter(i=>i.got);
+  const plan=must.reduce((s,i)=>s+amt(i),0),spent=gotI.reduce((s,i)=>s+amt(i),0),left=must.filter(i=>!i.got);
+  $("#sum").innerHTML=`<div class="k">預計（不含非必要）<b>${money(plan)}</b></div><div class="k got">已買 ${gotI.length} 項<b>${money(spent)}</b></div><div class="k">還沒買<b>${left.length} 項</b></div>`+
+    (ev.budget?`<div class="k">預算剩<b style="color:${ev.budget-spent<0?"var(--must)":"inherit"}">${money(ev.budget-spent)}</b></div>`:"");
+  // route
+  const findBooth=s=>{const k=s.replace(/\s/g,"");return ev.booths.find(b=>b.name.replace(/\s/g,"")===k)||ev.booths.find(b=>{const n=b.name.replace(/\s/g,"");return n&&(n.includes(k)||k.includes(n))})};
+  $("#route").innerHTML=(ev.routes||[]).length?`<div class="route">${ev.routes.map(r=>`<div class="r"><span class="who">${esc(r.who)}</span>${r.stops.map((s,k)=>{const b=findBooth(s);return (k?`<span class="arr">→</span>`:"")+`<button class="stop${b&&b.done?" done":""}" data-b="${b?b.id:""}">${esc(s)}</button>`}).join("")}</div>`).join("")}</div>`:"";
+  $("#route").querySelectorAll(".stop").forEach(x=>x.onclick=()=>{const el=document.getElementById("b-"+x.dataset.b);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});else toast("找不到這個攤位")});
+  // day chips
+  const days=ev.days||[];$("#dayFilter").hidden=!days.length;if(days.length&&dayF&&!days.includes(dayF))dayF="";
+  $("#dayFilter").innerHTML=days.length?`<button data-v=""${dayF?"":` class="on"`}>每天</button>`+days.map(d=>`<button data-v="${esc(d)}"${dayF===d?` class="on"`:""}>${esc(d)}</button>`).join(""):"";
+  $("#dayFilter").querySelectorAll("button").forEach(b=>b.onclick=()=>{dayF=b.dataset.v;render()});
+  // booths
+  const q=qF.trim().toLowerCase();
+  const show=(b,i)=>(stF==="all"||(stF==="got")===!!i.got)&&(!dayF||!i.day||i.day===dayF)&&(!q||[b.name,i.name,i.note].join(" ").toLowerCase().includes(q));
+  let h="";
+  ev.booths.forEach(b=>{
+    const bIts=b.groups.flatMap(g=>g.items),vis=b.groups.map(g=>g.items.filter(i=>show(b,i)));
+    const anyVis=vis.some(v=>v.length);
+    if((stF!=="all"||dayF||q)&&!anyVis&&!(q&&b.name.toLowerCase().includes(q)))return;
+    const bPlan=bIts.filter(i=>i.lvl!=="opt").reduce((s,i)=>s+amt(i),0),bGot=bIts.filter(i=>i.got).reduce((s,i)=>s+amt(i),0);
+    h+=`<section class="booth${b.done?" done":""}" id="b-${b.id}"><div class="bh">
+      <button class="smallbtn donebtn${b.done?" on":""}" data-done="${b.id}" title="這攤逛完了">${b.done?"✓ 逛完":"逛完"}</button>
+      <h2 data-eb="${b.id}">${esc(b.name||"（未命名）")}${b.no?`<small>${esc(b.no)}</small>`:""}</h2>
+      <div class="tot">已買 <b>${money(bGot)}</b><br>預計 ${money(bPlan)}</div>
+      <button class="smallbtn" data-eb="${b.id}">編輯</button></div>`;
+    const noteLines=String(b.note||"").split("\n").map(s=>s.trim()).filter(Boolean);
+    const lk=noteLines.map(s=>/^(.{0,20}?)\s*(https?:\/\/\S+)$/.exec(s)),texts=noteLines.filter((s,k)=>!lk[k]);
+    if(texts.length)h+=`<div class="bnote">${esc(texts.join("\n"))}</div>`;
+    if(lk.some(Boolean))h+=`<div class="blinks">${lk.filter(Boolean).map(m=>`<a href="${esc(m[2])}" target="_blank" rel="noopener">🔗 ${esc(m[1]||hostOf(m[2]))}</a>`).join("")}</div>`;
+    b.groups.forEach((g,gi)=>{
+      const items=vis[gi];
+      if((stF!=="all"||dayF||q)&&!items.length)return;
+      const gPlan=g.items.filter(i=>i.lvl!=="opt").reduce((s,i)=>s+amt(i),0),gGot=g.items.filter(i=>i.got).reduce((s,i)=>s+amt(i),0);
+      h+=`<div class="grp">`;
+      if(g.title||g.promo)h+=`<div class="gh">${g.title?`<span class="gt">${esc(g.title)}</span>`:""}${g.promo?`<span class="promo">🎁 ${esc(g.promo)}</span>`:""}</div>`+giftLine(g.promo,gPlan,gGot);
+      items.forEach(i=>{
+        const lv=i.lvl||"want",img=safeUrl(i.img),link=safeUrl(i.link);
+        h+=`<div class="it${i.got?" got":""}${lv==="opt"?" opt":""}"><button class="ck" data-ck="${i.id}" aria-label="已買">✓</button>
+          ${img?`<img class="th" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}
+          <div class="main" data-ei="${i.id}"><div class="nm"><button class="lv ${lv}" data-lv="${i.id}">${{must:"必買",want:"想要",opt:"非必要"}[lv]}</button>${esc(i.name||"（未命名）")}</div>
+          <div class="sub">${i.day?`<span class="daytag">${esc(i.day)}</span>`:""}${i.note?`<span>${esc(i.note)}</span>`:""}${link?`<a href="${esc(link)}" target="_blank" rel="noopener" data-stop>🔗 ${esc(hostOf(link))}</a>`:""}</div></div>
+          <div class="pr">${i.price?`<b>${money(amt(i))}</b>${(+i.qty||1)!==1?`${+i.qty} × ${money(i.price)}`:""}`:""}</div></div>`;
+      });
+      h+=`<div class="addrow"><button data-addi="${b.id}|${g.id}">＋ 品項</button></div></div>`;
+    });
+    h+=`</section>`;
+  });
+  if(!ev.booths.length)h=`<div class="empty"><p>這次還沒有攤位。</p><p class="hint">按右下角「＋ 攤位」，或從選單的「參展廠商名冊」加，或「從試算表貼上匯入」。</p></div>`;
+  else if(!h)h=`<div class="empty">沒有符合的品項</div>`;
+  $("#list").innerHTML=h;
+}
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return "連結"}};
+function findItem(id){const ev=cur();for(const b of ev.booths)for(const g of b.groups){const i=g.items.find(x=>x.id===id);if(i)return {b,g,i}}return null}
+
+$("#list").addEventListener("click",e=>{
+  const t=e.target.closest("[data-ck],[data-lv],[data-ei],[data-eb],[data-done],[data-addi],[data-stop]");if(!t)return;
+  if(t.dataset.stop!==undefined)return;
+  const ev=cur();
+  if(t.dataset.ck){const f=findItem(t.dataset.ck);f.i.got=!f.i.got;persist();render();return}
+  if(t.dataset.lv){const f=findItem(t.dataset.lv);f.i.lvl={must:"want",want:"opt",opt:"must"}[f.i.lvl||"want"];persist();render();return}
+  if(t.dataset.ei){openItem(t.dataset.ei);return}
+  if(t.dataset.eb){openBooth(t.dataset.eb);return}
+  if(t.dataset.done){const b=ev.booths.find(x=>x.id===t.dataset.done);b.done=!b.done;persist();render();return}
+  if(t.dataset.addi){const [bid,gid]=t.dataset.addi.split("|");openItem(null,bid,gid);return}
+});
+$("#stFilter").querySelectorAll("button").forEach(b=>b.onclick=()=>{stF=b.dataset.v;$("#stFilter").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));render()});
+$("#q").oninput=e=>{qF=e.target.value;render()};
+$("#evSel").onchange=e=>{curId=e.target.value;ls.set(CUR_KEY,curId);dayF="";render()};
+
+/* ---------- item dialog ---------- */
+let editI=null;
+function setLv(v){$("#i-lv").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$("#i-lv").dataset.v=v}
+$("#i-lv").querySelectorAll("button").forEach(b=>b.onclick=()=>setLv(b.dataset.v));
+function showImg(){const u=safeUrl($("#i-img").value.trim()||editI.imgData||"");$("#i-imgp").hidden=!u;if(u)$("#i-imgp").src=u}
+function openItem(id,bid,gid){
+  const ev=cur();let i,b,g;
+  if(id){const f=findItem(id);i=f.i;b=f.b;g=f.g}else{b=ev.booths.find(x=>x.id===bid);g=b.groups.find(x=>x.id===gid);i={id:uid(),name:"",qty:1,price:"",link:"",img:"",note:"",lvl:"want",got:false,day:""}}
+  editI={id,b,g,i,imgData:/^data:/.test(i.img||"")?i.img:""};
+  $("#i-title").textContent=(id?"編輯品項":"新增品項")+"・"+(b.name||"");
+  $("#i-name").value=i.name||"";$("#i-qty").value=i.qty??1;$("#i-price").value=i.price||"";$("#i-link").value=i.link||"";$("#i-note").value=i.note||"";
+  $("#i-img").value=/^data:/.test(i.img||"")?"":(i.img||"");$("#i-got").checked=!!i.got;setLv(i.lvl||"want");
+  $("#i-day").innerHTML=`<option value="">不限</option>`+(ev.days||[]).map(d=>`<option${i.day===d?" selected":""}>${esc(d)}</option>`).join("");
+  $("#i-grp").innerHTML=ev.booths.flatMap(bb=>bb.groups.map(gg=>`<option value="${bb.id}|${gg.id}"${gg===g?" selected":""}>${esc(bb.name+(gg.title?"・"+gg.title:""))}</option>`)).join("");
+  $("#i-del").hidden=!id;showImg();$("#i-file").value="";$("#itemDlg").showModal();if(!id)$("#i-name").focus();
+}
+$("#i-img").oninput=()=>{editI.imgData="";showImg()};
+$("#i-noimg").onclick=()=>{$("#i-img").value="";editI.imgData="";showImg()};
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{const im=await new Promise((ok,no)=>{const x=new Image();x.onload=()=>ok(x);x.onerror=no;x.src=url});
+    const s=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.72)}finally{URL.revokeObjectURL(url)}
+}
+$("#i-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{editI.imgData=await shrink(f);$("#i-img").value="";showImg()}catch(err){toast("讀不了這張圖")}};
+$("#itemDlg").addEventListener("paste",async e=>{const f=[...(e.clipboardData?.files||[])].find(f=>/^image\//.test(f.type));if(!f)return;e.preventDefault();try{editI.imgData=await shrink(f);$("#i-img").value="";showImg();toast("已貼上圖片")}catch(err){toast("讀不了這張圖")}});
+$("#i-save").onclick=()=>{
+  const {i,g,id}=editI,name=$("#i-name").value.trim();if(!name){toast("請填名稱");return}
+  Object.assign(i,{name,qty:$("#i-qty").value===""?1:+$("#i-qty").value,price:$("#i-price").value===""?"":+$("#i-price").value,link:$("#i-link").value.trim(),note:$("#i-note").value.trim(),
+    img:$("#i-img").value.trim()||editI.imgData||"",lvl:$("#i-lv").dataset.v||"want",got:$("#i-got").checked,day:$("#i-day").value});
+  const [bid,gid]=$("#i-grp").value.split("|"),ng=cur().booths.find(x=>x.id===bid)?.groups.find(x=>x.id===gid)||g;
+  if(id&&ng!==g){g.items.splice(g.items.indexOf(i),1)}
+  if(!id||ng!==g)ng.items.push(i);
+  persist();$("#itemDlg").close();render();
+};
+$("#i-del").onclick=()=>{if(!confirm("刪除這個品項？"))return;const {g,i}=editI;g.items.splice(g.items.indexOf(i),1);persist();$("#itemDlg").close();render()};
+
+/* ---------- booth dialog ---------- */
+let editB=null;
+function groupRow(g){
+  const d=document.createElement("div");d.className="g";d.dataset.id=g.id;
+  d.innerHTML=`<div class="row"><input class="g-title" placeholder="分區名稱（可空白，例：主館、絢戀館）" value="${esc(g.title)}"><button type="button" class="smallbtn g-del">刪除</button></div>
+    <input class="g-promo" placeholder="滿額贈，例：滿499贈迷你扇子(最多贈送6份)" value="${esc(g.promo)}"><span class="hint g-n">${g.items.length} 個品項</span>`;
+  d.querySelector(".g-del").onclick=()=>{if(g.items.length&&!confirm(`這區有 ${g.items.length} 個品項，一起刪除？`))return;d.remove()};
+  return d;
+}
+function openBooth(id,name){
+  const ev=cur();const b=id?ev.booths.find(x=>x.id===id):newBooth(name);
+  editB={id,b};$("#b-title").textContent=id?"編輯攤位":"新增攤位";
+  $("#b-name").value=b.name;$("#b-no").value=b.no||"";$("#b-note").value=b.note||"";
+  const gl=$("#b-groups");gl.innerHTML="";b.groups.forEach(g=>gl.appendChild(groupRow(g)));
+  $("#b-del").hidden=!id;$("#b-up").parentElement.hidden=!id;$("#boothDlg").showModal();if(!id&&!name)$("#b-name").focus();
+}
+$("#b-addg").onclick=()=>$("#b-groups").appendChild(groupRow(newGroup()));
+function saveBooth(){
+  const ev=cur(),{id,b}=editB,name=$("#b-name").value.trim();if(!name){toast("請填廠商名稱");return false}
+  b.name=name;b.no=$("#b-no").value.trim();b.note=$("#b-note").value.trim();
+  const old=new Map(b.groups.map(g=>[g.id,g]));
+  b.groups=[...$("#b-groups").children].map(d=>{const g=old.get(d.dataset.id)||newGroup();g.title=d.querySelector(".g-title").value.trim();g.promo=d.querySelector(".g-promo").value.trim();return g});
+  if(!b.groups.length)b.groups=[newGroup()];
+  if(!id)ev.booths.push(b);
+  if(!data.vendors.some(v=>v.name===name))data.vendors.push({id:uid(),name,link:""});
+  persist();return true;
+}
+$("#b-save").onclick=()=>{if(saveBooth()){$("#boothDlg").close();render();if(!editB.id)setTimeout(()=>document.getElementById("b-"+editB.b.id)?.scrollIntoView({behavior:"smooth"}),50)}};
+$("#b-del").onclick=()=>{const ev=cur(),b=editB.b,n=b.groups.reduce((s,g)=>s+g.items.length,0);if(!confirm(`刪除「${b.name}」${n?`和裡面 ${n} 個品項`:""}？`))return;ev.booths.splice(ev.booths.indexOf(b),1);persist();$("#boothDlg").close();render()};
+function moveBooth(d){const ev=cur(),a=ev.booths,k=a.indexOf(editB.b),j=k+d;if(j<0||j>=a.length)return;[a[k],a[j]]=[a[j],a[k]];persist();render();toast(d<0?"往前移了":"往後移了")}
+$("#b-up").onclick=()=>moveBooth(-1);$("#b-down").onclick=()=>moveBooth(1);
+$("#addBooth").onclick=()=>openBooth(null);
+
+/* ---------- event dialog ---------- */
+let editE=null;
+function openEvent(ev){
+  editE=ev;$("#e-title").textContent=ev?"這次漫博":"新增漫博";
+  $("#e-name").value=ev?ev.name:new Date().getFullYear()+" 漫博";
+  $("#e-days").value=ev?(ev.days||[]).join(", "):"";
+  $("#e-links").value=ev?(ev.links||[]).map(l=>(l.t?l.t+" ":"")+l.u).join("\n"):"";
+  $("#e-route").value=ev?(ev.routes||[]).map(r=>r.who+": "+r.stops.join(" > ")).join("\n"):"";
+  $("#e-budget").value=ev&&ev.budget?ev.budget:"";
+  $("#evDlg").showModal();
+}
+const parseLinks=t=>t.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>{const m=/^(.*?)\s*(https?:\/\/\S+)$/.exec(s);return m?{t:m[1],u:m[2]}:null}).filter(Boolean);
+const parseRoutes=t=>t.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>{const m=/^([^:：]+)[:：](.*)$/.exec(s);const who=m?m[1].trim():"";const stops=(m?m[2]:s).split(/\s*(?:>|→|＞|->)\s*/).map(x=>x.trim()).filter(Boolean);return {who,stops}}).filter(r=>r.stops.length);
+$("#e-save").onclick=()=>{
+  const name=$("#e-name").value.trim();if(!name){toast("請填名稱");return}
+  const ev=editE||newEvent(name);
+  ev.name=name;ev.days=$("#e-days").value.split(/[,，、\s]+/).map(s=>s.trim()).filter(Boolean);
+  ev.links=parseLinks($("#e-links").value);ev.routes=parseRoutes($("#e-route").value);ev.budget=+$("#e-budget").value||0;
+  if(!editE){data.events.unshift(ev);curId=ev.id;ls.set(CUR_KEY,curId)}
+  persist();$("#evDlg").close();render();
+};
+
+/* ---------- menu ---------- */
+function closeMenu(){$("#menu").hidden=true}
+$("#menuBtn").onclick=e=>{e.stopPropagation();$("#menu").hidden=!$("#menu").hidden};
+document.addEventListener("click",e=>{if(!e.target.closest(".menuwrap"))closeMenu()});
+$("#m-new").onclick=()=>{closeMenu();openEvent(null)};
+$("#m-edit").onclick=()=>{closeMenu();if(cur())openEvent(cur());else openEvent(null)};
+$("#m-copy").onclick=()=>{
+  closeMenu();const ev=cur();if(!ev){toast("還沒有可以複製的漫博");return}
+  const name=prompt("新的漫博名稱",(new Date().getFullYear())+" 漫博");if(!name)return;
+  const left=allItems(ev).filter(i=>!i.got).length;
+  const carry=left&&confirm(`把上次沒買到的 ${left} 個品項一起帶過來？\n（按「取消」就只複製攤位、連結和路線）`);
+  const ne=newEvent(name.trim());ne.links=JSON.parse(JSON.stringify(ev.links||[]));ne.routes=JSON.parse(JSON.stringify(ev.routes||[]));
+  ne.booths=ev.booths.map(b=>({id:uid(),name:b.name,no:"",note:(b.note||"").split("\n").filter(s=>!/https?:\/\//.test(s)||/^https?:\/\/[^/]+\/?$/.test(s.trim())).join("\n"),done:false,
+    groups:b.groups.map(g=>({id:uid(),title:g.title,promo:"",items:carry?g.items.filter(i=>!i.got).map(i=>({...i,id:uid(),day:"",got:false})):[]}))}));
+  data.events.unshift(ne);curId=ne.id;ls.set(CUR_KEY,curId);persist();render();toast("已建立「"+ne.name+"」，滿額贈已清空，記得填這次的");
+};
+$("#m-del").onclick=()=>{closeMenu();const ev=cur();if(!ev)return;const n=allItems(ev).length;if(!confirm(`刪除「${ev.name}」和裡面 ${ev.booths.length} 個攤位、${n} 個品項？`))return;
+  data.events.splice(data.events.indexOf(ev),1);curId=data.events[0]?.id||null;ls.set(CUR_KEY,curId);persist();render();toast("已刪除（還沒上傳前，雲端還留著）")};
+
+/* ---------- vendors ---------- */
+function renderVendors(){
+  const ev=cur(),have=new Set(ev?ev.booths.map(b=>b.name):[]);
+  $("#v-list").innerHTML=data.vendors.length?data.vendors.map(v=>`<div class="v"><b>${esc(v.name)}${v.link&&safeUrl(v.link)?` <small><a href="${esc(v.link)}" target="_blank" rel="noopener">${esc(hostOf(v.link))}</a></small>`:""}</b>
+    ${ev?(have.has(v.name)?`<small>這次有了</small>`:`<button type="button" class="smallbtn" data-vadd="${v.id}">＋這次</button>`):""}<button type="button" class="smallbtn" data-vdel="${v.id}">✕</button></div>`).join(""):`<p class="hint">還沒有廠商。</p>`;
+}
+$("#v-list").addEventListener("click",e=>{
+  const a=e.target.closest("[data-vadd]"),d=e.target.closest("[data-vdel]");
+  if(a){const v=data.vendors.find(x=>x.id===a.dataset.vadd),b=newBooth(v.name);if(v.link)b.note=v.link;cur().booths.push(b);persist();render();renderVendors();toast("已加入「"+v.name+"」")}
+  if(d){const v=data.vendors.find(x=>x.id===d.dataset.vdel);if(!confirm(`從名冊移除「${v.name}」？（這次的攤位不受影響）`))return;data.vendors.splice(data.vendors.indexOf(v),1);persist();renderVendors()}
+});
+$("#v-add").onclick=()=>{const name=$("#v-name").value.trim(),link=$("#v-link").value.trim();if(!name)return;const v=data.vendors.find(x=>x.name===name);if(v)v.link=link||v.link;else data.vendors.push({id:uid(),name,link});$("#v-name").value=$("#v-link").value="";persist();renderVendors()};
+$("#m-vendors").onclick=()=>{closeMenu();renderVendors();$("#vendDlg").showModal()};
+
+/* ---------- paste from Google Sheets ---------- */
+function parseTSV(t){
+  const rows=[];let row=[],cell="",q=false;
+  for(let k=0;k<t.length;k++){const c=t[k];
+    if(q){if(c==='"'){if(t[k+1]==='"'){cell+='"';k++}else q=false}else cell+=c}
+    else if(c==='"'&&cell==="")q=true;
+    else if(c==="\t"){row.push(cell);cell=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&t[k+1]==="\n")k++;row.push(cell);rows.push(row);row=[];cell=""}
+    else cell+=c}
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  return rows.map(r=>r.map(x=>x.trim()));
+}
+const LABELS=/^(願望清單|優惠|優惠\/資訊|資訊|廠商|網址|小計)$/;
+const isCheck=s=>/^[✔✓☑✅]\uFE0E?\uFE0F?$/.test(s)||/^(TRUE|true)$/.test(s);
+const isUrl=s=>/^https?:\/\/\S+$/.test(s);
+const isNum=s=>/^\$?\d[\d,]*(\.\d+)?$/.test(s);
+const num=s=>+String(s).replace(/[$,]/g,"");
+// Reads the user's sheet layout: a row with only a name in column B starts a booth; 願望清單 rows hold items (✔︎ in C = bought);
+// a row whose only text is a 滿…贈 line starts a new group; 優惠 rows go to the booth note; rows with → are routes; 網址/YT rows are event links.
+function parseSheet(text,{vendors}={}){
+  const rows=parseTSV(text).map(r=>r.map(x=>x.replace(/\u00a0/g," ").trim()));
+  const out={links:[],routes:[],booths:[],vendors:[]};
+  if(vendors){rows.forEach(r=>{const c=r.filter(Boolean);if(c.length<1)return;const name=c.find(x=>!isUrl(x)),link=c.find(isUrl)||"";if(name&&!/^(主要)?廠商$/.test(name)&&name!=="連結")out.vendors.push({name,link})});return out}
+  let b=null,g=null,mode="";
+  for(const r of rows){
+    const cells=r.map((x,j)=>({x,j})).filter(c=>c.x);if(!cells.length)continue;
+    const first=cells[0];
+    if(r.includes("→")||r.includes("->")){const who=first.x,stops=cells.slice(1).map(c=>c.x).filter(x=>x!=="→"&&x!=="->");if(stops.length)out.routes.push({who,stops});continue}
+    if(/^(網址|YT|官網)$/.test(first.x)||cells.every(c=>isUrl(c.x)||/^(網址|YT)$/.test(c.x))&&!b){
+      for(let k=0;k<cells.length;k++)if(isUrl(cells[k].x)){const prev=cells[k-1]&&!isUrl(cells[k-1].x)&&cells[k-1].x!=="網址"?cells[k-1].x:"";out.links.push({t:prev,u:cells[k].x})}continue}
+    const onlyCheck=cells.length===1&&isCheck(first.x);if(onlyCheck)continue;
+    // booth title: a lone non-label text in the first used column (B)
+    if(cells.length===1&&!LABELS.test(first.x)&&!isCheck(first.x)&&!isUrl(first.x)&&first.j<=1){b={id:uid(),name:first.x,no:"",note:"",done:false,groups:[]};g=null;out.booths.push(b);mode="items";continue}
+    if(!b)continue;
+    if(cells.some(c=>c.x==="小計")){g=null;continue} // rows under 小計 are extras outside that 滿額贈 total
+    let rest=cells;
+    if(LABELS.test(first.x)){mode=/優惠|資訊/.test(first.x)?"info":first.x==="廠商"?"other":first.x==="小計"?mode:"items";rest=cells.slice(1)}
+    if(!rest.length)continue;
+    if(mode==="info"){b.note=(b.note?b.note+"\n":"")+rest.map(c=>c.x).join(" ");continue}
+    const got=rest.some(c=>isCheck(c.x));const vals=rest.filter(c=>!isCheck(c.x));
+    if(!vals.length)continue;
+    // a promo/header line: one text cell, no numbers/urls, contains 滿 or 贈 (or a lone section title like 主館)
+    if(vals.length===1&&!isNum(vals[0].x)&&!isUrl(vals[0].x)&&/滿|贈/.test(vals[0].x)&&!got){
+      const m=/^(\S+館|\S+區)\s+(.*)$/.exec(vals[0].x);g={id:uid(),title:m?m[1]:"",promo:m?m[2]:vals[0].x,items:[]};b.groups.push(g);continue}
+    const texts=vals.filter(c=>!isNum(c.x)&&!isUrl(c.x)),nums=vals.filter(c=>isNum(c.x)),urls=vals.filter(c=>isUrl(c.x));
+    if(!texts.length&&!nums.length){b.note=(b.note?b.note+"\n":"")+urls.map(c=>c.x).join("\n");continue}
+    // name = first text before the qty/price columns; text after them (e.g. 有首刷買首刷) is a note
+    const firstNum=nums.length?nums[0].j:99,pre=texts.filter(c=>c.j<firstNum),post=texts.filter(c=>c.j>firstNum);
+    let name=pre[0]?.x||"",notes=[...pre.slice(1),...post].map(c=>c.x);
+    if(mode==="other"&&!nums.length&&texts.length>1){name=texts.map(c=>c.x).join("：");notes=[]}
+    let qty=1,price="";
+    if(nums.length>=2){qty=num(nums[0].x);price=num(nums[1].x)}else if(nums.length===1){const v=num(nums[0].x);if(v<=5)qty=v;else price=v}
+    if(price===0&&qty===0){qty=1;price=""}
+    const it={id:uid(),name:name||(price?"（未命名，"+money(price)+"）":"（未命名）"),qty,price,link:urls[0]?.x||"",img:"",note:notes.join("；"),lvl:/非必要/.test(notes.join(""))?"opt":"want",got,day:""};
+    if(!g){g={id:uid(),title:"",promo:"",items:[]};b.groups.push(g)}
+    g.items.push(it);
+  }
+  out.booths.forEach(x=>{if(!x.groups.length)x.groups.push(newGroup())});
+  return out;
+}
+function previewPaste(){
+  const t=$("#p-text").value;if(!t.trim()){$("#p-prev").textContent="";return}
+  const p=parseSheet(t,{vendors:$("#p-vend").checked});
+  $("#p-prev").textContent=$("#p-vend").checked?`看到 ${p.vendors.length} 個廠商。`:`看到 ${p.booths.length} 個攤位、${p.booths.reduce((s,b)=>s+b.groups.reduce((a,g)=>a+g.items.length,0),0)} 個品項（${p.booths.reduce((s,b)=>s+b.groups.reduce((a,g)=>a+g.items.filter(i=>i.got).length,0),0)} 個打勾）`+(p.routes.length?`、${p.routes.length} 條路線`:"")+(p.links.length?`、${p.links.length} 個網址`:"")+"。";
+}
+$("#p-text").oninput=previewPaste;$("#p-vend").onchange=previewPaste;
+$("#m-paste").onclick=()=>{
+  closeMenu();const ev=cur();
+  $("#p-target").innerHTML=`<option value="">＋ 新的漫博</option>`+data.events.map(e=>`<option value="${e.id}"${ev&&e.id===ev.id?" selected":""}>${esc(e.name)}</option>`).join("");
+  $("#p-text").value="";$("#p-day").value="";$("#p-opt").checked=false;$("#p-vend").checked=false;$("#p-prev").textContent="";$("#pasteDlg").showModal();
+};
+const norm=s=>String(s||"").replace(/[\s()（）【】\[\]]/g,"").toLowerCase();
+function mergeSheet(ev,p,day,allOpt){
+  let added=0,merged=0;
+  p.links.forEach(l=>{if(!ev.links.some(x=>x.u===l.u))ev.links.push(l)});
+  p.routes.forEach(r=>{const o=ev.routes.find(x=>x.who===r.who);if(o)o.stops=r.stops;else ev.routes.push(r)});
+  if(day&&!ev.days.includes(day))ev.days.push(day);
+  p.booths.forEach(nb=>{
+    let b=ev.booths.find(x=>norm(x.name)===norm(nb.name));
+    if(!b){b={...nb,groups:[]};ev.booths.push(b)}
+    else if(nb.note)nb.note.split("\n").forEach(l=>{if(!(b.note||"").split("\n").includes(l))b.note=(b.note?b.note+"\n":"")+l});
+    nb.groups.forEach(ng=>{
+      let g=b.groups.find(x=>norm(x.title+x.promo)===norm(ng.title+ng.promo))||(!ng.promo&&!ng.title?b.groups[b.groups.length-1]:null);
+      if(!g){g={...ng,items:[]};b.groups.push(g)}
+      ng.items.forEach(it=>{
+        if(allOpt)it.lvl="opt";
+        const all=b.groups.flatMap(x=>x.items),o=all.find(x=>norm(x.name)===norm(it.name)&&(x.price===it.price||!x.price||!it.price));
+        if(o){ // same item on another day's tab: bought on either day counts; an item listed on several days has no single day
+          if(it.got&&!o.got){o.got=true;if(day)o.day=day}else if(!it.got&&!o.got&&o.day&&day&&o.day!==day)o.day="";
+          if(!o.link&&it.link)o.link=it.link;if(!o.note&&it.note)o.note=it.note;merged++}
+        else{it.day=day||"";g.items.push(it);added++}
+      });
+    });
+    if(!b.groups.length)b.groups.push(newGroup());
+  });
+  return {added,merged};
+}
+$("#p-go").onclick=()=>{
+  const t=$("#p-text").value;if(!t.trim()){toast("先貼上內容");return}
+  if($("#p-vend").checked){const p=parseSheet(t,{vendors:true});let n=0;p.vendors.forEach(v=>{const o=data.vendors.find(x=>x.name===v.name);if(o){if(v.link)o.link=v.link}else{data.vendors.push({id:uid(),...v});n++}});persist();$("#pasteDlg").close();render();toast(`名冊加了 ${n} 個廠商`);return}
+  const p=parseSheet(t);if(!p.booths.length){toast("沒看到攤位，確認有整頁複製到");return}
+  let ev=data.events.find(e=>e.id===$("#p-target").value);
+  if(!ev){const name=prompt("新的漫博名稱",new Date().getFullYear()+" 漫博");if(!name)return;ev=newEvent(name.trim());data.events.unshift(ev)}
+  const r=mergeSheet(ev,p,$("#p-day").value.trim(),$("#p-opt").checked);
+  curId=ev.id;ls.set(CUR_KEY,curId);persist();$("#pasteDlg").close();render();toast(`新增 ${r.added} 項`+(r.merged?`，合併 ${r.merged} 項`:""));
+};
+
+/* ---------- backup file ---------- */
+$("#m-export").onclick=()=>{closeMenu();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(dataObj(),null,1)],{type:"application/json"}));
+  a.download=`漫博採購-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$("#m-import").onclick=()=>{closeMenu();$("#importFile").click()};
+$("#importFile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  let d;try{d=JSON.parse(await f.text())}catch(err){toast("看不懂這個檔案");return}
+  if(!d||!Array.isArray(d.events)){toast("看不懂這個檔案");return}
+  if(d.append){const n=d.events.filter(x=>!data.events.some(y=>y.id===x.id));if(!confirm(`加入 ${n.length} 個漫博？`))return;data.events.push(...n);(d.vendors||[]).forEach(v=>{if(!data.vendors.some(x=>x.name===v.name))data.vendors.push(v)})}
+  else{if(!confirm(`用備份檔（${d.events.length} 個漫博）取代這台的 ${data.events.length} 個？`))return;data={events:d.events,vendors:d.vendors||[]}}
+  persist();render();toast("已匯入");
+};
+
+/* ---------- GitHub: manual ⬆ upload / ⬇ download only, never automatic, never merged ---------- */
+const SYNC_FILE="expo.json";
+let syncCfg=null;const readCfg=()=>{try{syncCfg=JSON.parse(ls.get("gh-sync")||"null")}catch(e){syncCfg=null}};readCfg();
+let syncBusy="",syncErr="",lastSync=0,lastDir="";
+const b64enc=s=>{const u=new TextEncoder().encode(s);let b="";for(let i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b)};
+const b64dec=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")),c=>c.charCodeAt(0)));
+async function gh(method,body){
+  const r=await fetch(`https://api.github.com/repos/${syncCfg.repo}/contents/${SYNC_FILE}`+(method==="GET"?"?t="+Date.now():""),{method,cache:"no-store",
+    headers:{Authorization:"Bearer "+syncCfg.token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28",...(body?{"Content-Type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+  if(method==="GET"&&r.status===404)return null;
+  if(!r.ok){const e=new Error(r.status===401?"金鑰無效或過期":r.status===403?"金鑰沒有這個儲存庫的權限":r.status===404?"找不到儲存庫":r.status===409||r.status===422?"conflict":"GitHub 回應 "+r.status);e.status=r.status;throw e}
+  return r.json();
+}
+async function getRemote(){
+  const r=await gh("GET");if(!r)return null;
+  let txt=r.content?b64dec(r.content):"";
+  if(!txt&&r.download_url){txt=await fetch(r.git_url,{headers:{Authorization:"Bearer "+syncCfg.token,Accept:"application/vnd.github.raw"}}).then(x=>x.text())} // files over 1 MB come without content
+  const d=JSON.parse(txt);return {sha:r.sha,events:Array.isArray(d.events)?d.events:[],vendors:d.vendors||[],savedAt:d.savedAt};
+}
+const cntTxt=evs=>`${evs.length} 個漫博、${evs.reduce((s,e)=>s+allItems(e).length,0)} 個品項`;
+function setSyncUI(state){
+  const on=!!syncCfg,dirty=ls.get(DIRTY_KEY)==="1";
+  $("#upBtn").classList.toggle("dirty",on&&dirty&&!syncBusy);
+  $("#upBtn").classList.toggle("err",state==="err");
+  $("#upBtn").innerHTML=syncBusy==="up"?"⬆<span class=lbl> 上傳中…</span>":"⬆<span class=lbl> 上傳</span>"+(on&&dirty?" •":"");
+  $("#downBtn").innerHTML=syncBusy==="down"?"⬇<span class=lbl> 下載中…</span>":"⬇<span class=lbl> 下載</span>";
+  $("#upBtn").title=!on?"還沒設定雲端":dirty?"這台有還沒上傳的修改":"把這台的資料放上雲端";
+  $("#syncState").textContent=!on?"尚未設定。":state==="err"?"⚠ "+syncErr:lastSync?"✓ 上次"+(lastDir==="up"?"上傳":"下載")+"："+new Date(lastSync).toLocaleTimeString("zh-TW",{hour:"2-digit",minute:"2-digit"}):"已設定。";
+}
+async function uploadNow(){
+  if(syncBusy)return;if(!syncCfg){openSync();return}
+  syncBusy="up";setSyncUI();
+  try{
+    const r=await getRemote();
+    const other=r&&ls.get(SHA_KEY)!==r.sha;
+    const msg=(other?"⚠ 雲端在你上次上傳或下載之後，被其他裝置改過了。\n":"")+(r?`雲端：${cntTxt(r.events)}\n`:"")+`這台：${cntTxt(data.events)}\n確定用這台的資料取代雲端？`;
+    if(!confirm(msg)){syncBusy="";setSyncUI();return}
+    const res=await gh("PUT",{message:"expo upload "+new Date().toISOString(),content:b64enc(JSON.stringify(dataObj(),null,1)),...(r?{sha:r.sha}:{})});
+    ls.set(SHA_KEY,res.content.sha);ls.set(DIRTY_KEY,null);lastSync=Date.now();lastDir="up";syncErr="";syncBusy="";setSyncUI();toast("已上傳到雲端");
+  }catch(e){syncBusy="";syncErr=e.message==="conflict"?"雲端剛好被其他裝置改了，請再按一次":e.message||String(e);setSyncUI("err");toast("上傳失敗："+syncErr)}
+}
+async function downloadNow(){
+  if(syncBusy)return;if(!syncCfg){openSync();return}
+  syncBusy="down";setSyncUI();
+  try{
+    const r=await getRemote();
+    if(!r){syncBusy="";setSyncUI();toast("雲端還沒有資料，請先從有資料的裝置上傳");return}
+    const msg=`用雲端的資料取代這台？\n雲端：${cntTxt(r.events)}\n這台：${cntTxt(data.events)}`+(ls.get(DIRTY_KEY)==="1"?"\n⚠ 這台有還沒上傳的修改，下載後會不見。":"");
+    if(!confirm(msg)){syncBusy="";setSyncUI();return}
+    data={events:r.events,vendors:r.vendors};ls.set(DATA_KEY,JSON.stringify(dataObj(r.savedAt||new Date().toISOString())));
+    ls.set(SHA_KEY,r.sha);ls.set(DIRTY_KEY,null);lastSync=Date.now();lastDir="down";syncErr="";syncBusy="";render();setSyncUI();toast("已從雲端下載");
+  }catch(e){syncBusy="";syncErr=e.message||String(e);setSyncUI("err");toast("下載失敗："+syncErr)}
+}
+$("#upBtn").onclick=uploadNow;$("#downBtn").onclick=downloadNow;
+function useCfg(cfg){if(!syncCfg||syncCfg.repo!==cfg.repo)ls.set(SHA_KEY,null);syncCfg={repo:cfg.repo,token:cfg.token};ls.set("gh-sync",JSON.stringify(syncCfg))}
+function importSetup(text){
+  const mm=/#sync=([^&\s]+)/.exec(text);
+  let cfg;try{cfg=JSON.parse(b64dec(decodeURIComponent(mm?mm[1]:text.trim())))}catch(e){toast("看不懂這個 QR code");return false}
+  if(!cfg||!/^[\w.-]+\/[\w.-]+$/.test(cfg.repo||"")||!cfg.token){toast("看不懂這個 QR code");return false}
+  useCfg(cfg);setSyncUI();toast("已設定雲端，按「⬇ 下載」拿雲端的資料");return true;
+}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+async function showQR(){
+  const box=$("#s-qrbox");if(!box.hidden){box.hidden=true;$("#s-qr").innerHTML="";return}
+  if(!window.qrcode)await loadScript("qrcode.min.js").catch(()=>{});
+  if(!window.qrcode){toast("QR code 載入失敗");return}
+  const q=qrcode(0,"M");q.addData(SITE_URL+"#sync="+encodeURIComponent(b64enc(JSON.stringify(syncCfg))));q.make();
+  $("#s-qr").innerHTML=q.createSvgTag({cellSize:4,margin:4,scalable:true});box.hidden=false;
+}
+let camStream=null,camLoop=0;
+function stopScan(){cancelAnimationFrame(camLoop);if(camStream)camStream.getTracks().forEach(t=>t.stop());camStream=null;$("#s-cam").hidden=true}
+async function startScan(){
+  if(camStream){stopScan();return}
+  const v=$("#s-cam");
+  try{camStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false})}catch(e){toast("沒辦法開相機，請改用手機相機掃");return}
+  v.srcObject=camStream;v.hidden=false;await v.play().catch(()=>{});
+  let detect;
+  if("BarcodeDetector" in window){const bd=new BarcodeDetector({formats:["qr_code"]});detect=async()=>(await bd.detect(v))[0]?.rawValue}
+  else{
+    if(!window.jsQR)await loadScript("jsQR.min.js").catch(()=>{});
+    if(!window.jsQR){stopScan();toast("掃描功能載入失敗，請改用手機相機掃");return}
+    const c=document.createElement("canvas"),x=c.getContext("2d",{willReadFrequently:true});
+    detect=async()=>{if(!v.videoWidth)return;c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);return jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data};
+  }
+  const tick=async()=>{if(!camStream)return;let r;try{r=await detect()}catch(e){}
+    if(r&&/#sync=/.test(r)){stopScan();if(importSetup(r))$("#syncDlg").close();return}
+    camLoop=requestAnimationFrame(tick)};
+  tick();
+}
+$("#s-showqr").onclick=showQR;$("#s-scan").onclick=startScan;
+$("#syncDlg").addEventListener("close",()=>{stopScan();$("#s-qrbox").hidden=true;$("#s-qr").innerHTML=""});
+function openSync(){closeMenu();readCfg();$("#s-showqr").hidden=!syncCfg;$("#s-scan").hidden=!navigator.mediaDevices;$("#s-repo").value=syncCfg?.repo||"koyelalazy/Self-owned-Data";$("#s-token").value=syncCfg?.token||"";$("#s-off").hidden=!syncCfg;setSyncUI(syncErr?"err":"");$("#syncDlg").showModal()}
+$("#m-sync").onclick=openSync;
+$("#s-save").onclick=()=>{
+  const repo=$("#s-repo").value.trim().replace(/^https:\/\/github\.com\//,"").replace(/\/$/,""),token=$("#s-token").value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!token){toast("請填好儲存庫和金鑰");return}
+  useCfg({repo,token});setSyncUI();$("#syncDlg").close();toast("已設定雲端，可以按 ⬆ 上傳 或 ⬇ 下載");
+};
+$("#s-off").onclick=()=>{
+  if(!confirm("停用雲端？這台的其他小工具也會一起停用（共用同一組設定）。資料本身會留在這台。"))return;
+  syncCfg=null;["gh-sync",SHA_KEY].forEach(k=>ls.set(k,null));setSyncUI();$("#syncDlg").close();toast("已停用雲端");
+};
+
+if(/^#sync=/.test(location.hash)){importSetup(location.hash);history.replaceState(null,"",location.pathname+location.search)}
+setSyncUI();render();
+</script>
+</body>
+</html>
