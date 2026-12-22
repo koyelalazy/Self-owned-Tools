@@ -68,8 +68,8 @@ header img{width:40px;height:40px;border-radius:10px}
 .route .stop.done{background:var(--got-soft);border-color:var(--got);color:var(--got);text-decoration:line-through}
 .route .arr{color:var(--muted);font-size:12px;padding:0 2px}
 
-.mapwrap{position:fixed;inset:0;z-index:45;background:var(--paper);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-body.mapopen{overflow:hidden}
+.mapwrap{display:flex;flex-direction:column;height:calc(100dvh - var(--maptop,260px) - 12px);min-height:320px;margin-bottom:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+body.mapopen .bar,body.mapopen #list{display:none}body.mapopen{padding-bottom:0}
 body.mapopen .fab{display:none}
 .maptb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
 .maptb b{flex:1;min-width:0}
@@ -83,6 +83,7 @@ body.mapopen .fab{display:none}
 .pin.hot{background:var(--must)}
 .placebar{background:var(--gift-soft);color:var(--ink);padding:8px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
 .placebar span{flex:1}
+.pinsel{font:inherit;font-size:13px;padding:5px 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:180px}
 .maplist .m{display:flex;gap:8px;align-items:center;margin-bottom:6px}
 .maplist .m img{width:48px;height:48px;object-fit:cover;border-radius:6px}
 .maplist .m input{flex:1}
@@ -403,6 +404,7 @@ function renderMap(ev){
   const maps=ev.maps||[];$("#mapBtn").classList.toggle("on",mapOpen);
   document.body.classList.toggle("mapopen",!!(mapOpen||placing));
   if(!mapOpen&&!placing){$("#map").innerHTML="";return}
+  if(!$("#map .mapwrap"))scrollTo(0,0);
   if(!maps.length){$("#map").innerHTML=`<div class="mapwrap"><div class="maptb"><b>這次還沒有地圖</b><button class="smallbtn" id="mapAdd">＋ 加平面圖</button><button class="smallbtn" id="mapX">✕ 關閉</button></div></div>`;$("#mapAdd").onclick=()=>openEvent(ev);$("#mapX").onclick=closeMap;return}
   if(mapIdx>=maps.length)mapIdx=0;const m=maps[mapIdx];
   const pins=ev.booths.filter(b=>b.pin&&b.pin.m===m.id);
@@ -410,7 +412,7 @@ function renderMap(ev){
   $("#map").innerHTML=`<div class="mapwrap">
     ${pb?`<div class="placebar"><span>點地圖上「<b>${esc(pb.name)}</b>」的位置</span><button class="smallbtn" id="placeX">取消</button></div>`:""}
     <div class="maptb">${maps.length>1?`<div class="chips">${maps.map((x,k)=>`<button data-mi="${k}"${k===mapIdx?` class="on"`:""}>${esc(x.name||"地圖"+(k+1))}</button>`).join("")}</div>`:`<b>${esc(m.name||"會場地圖")}</b>`}
-      <span class="hint">${pins.length} 攤有釘</span>
+      <select id="pinSel" class="pinsel" title="把攤位釘到地圖上"><option value="">📍 釘攤位（${pins.length}/${ev.booths.length}）</option>${ev.booths.map(b=>`<option value="${b.id}">${b.pin&&b.pin.m===m.id?"✓ ":""}${esc(b.name)}</option>`).join("")}</select>
       <button class="smallbtn" data-z="-1">－</button><button class="smallbtn" data-z="1">＋</button><button class="smallbtn" id="mapX">✕ 關閉</button></div>
     <div class="mapbox"><div class="mapin${pb?" placing":""}"><img src="${esc(safeUrl(m.img))}" alt="會場地圖" draggable="false">
       ${pins.map(b=>{const left=allItemsB(b).filter(i=>!i.got&&i.lvl!=="opt").length;return `<button class="pin${b.done?" done":left&&allItemsB(b).some(i=>!i.got&&i.lvl==="must")?" hot":""}" data-pb="${b.id}" style="left:${b.pin.x*100}%;top:${b.pin.y*100}%" title="${esc(b.name)}">${esc(b.name)}${left&&!b.done?` ${left}`:""}</button>`}).join("")}
@@ -418,7 +420,8 @@ function renderMap(ev){
   $("#map").querySelectorAll("[data-mi]").forEach(x=>x.onclick=()=>{mapIdx=+x.dataset.mi;render()});
   $("#map").querySelectorAll("[data-z]").forEach(x=>x.onclick=()=>{mapZoom=Math.max(100,Math.min(600,mapZoom+(+x.dataset.z)*50));ls.set("expo-mapzoom",String(mapZoom));render()});
   $("#mapX").onclick=closeMap;
-  const fit=()=>{const box=$("#map .mapbox"),im=$("#map .mapin img");if(!box||!im||!im.naturalWidth)return;
+  $("#pinSel").onchange=e=>{if(e.target.value){placing=e.target.value;render()}};
+  const fit=()=>{const mw=$("#map .mapwrap");if(mw)mw.style.setProperty("--maptop",Math.max(0,mw.getBoundingClientRect().top+scrollY)+"px");const box=$("#map .mapbox"),im=$("#map .mapin img");if(!box||!im||!im.naturalWidth)return;
     const w=Math.min(box.clientWidth,box.clientHeight*im.naturalWidth/im.naturalHeight);$("#map .mapin").style.width=Math.round(w*mapZoom/100)+"px"};
   const mi=$("#map .mapin img");if(mi.complete)fit();else mi.onload=fit;window.onresize=fit;
   $("#map").querySelectorAll("[data-pb]").forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing)return;closeMap();const el=document.getElementById("b-"+x.dataset.pb);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
