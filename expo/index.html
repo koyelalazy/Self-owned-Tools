@@ -37,6 +37,7 @@ header img{width:40px;height:40px;border-radius:10px}
 .evsel select{width:100%;font-size:clamp(17px,4.4vw,22px);font-weight:900;border:0;background:transparent;padding:2px 0;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
 .evsel small{display:block;font-size:12.5px;color:var(--muted)}
 .iconbtn{min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;position:relative;white-space:nowrap}
+#mapBtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .iconbtn.dirty{border-color:var(--accent);color:var(--accent);font-weight:700}
 .iconbtn.err{border-color:#d23b3b;color:#d23b3b}
 @media (max-width:560px){.iconbtn .lbl{display:none}}
@@ -88,7 +89,7 @@ header img{width:40px;height:40px;border-radius:10px}
 .bh .tot{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
 .bh .tot b{color:var(--ink)}
 .smallbtn{border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:4px 10px;font-size:13px;white-space:nowrap}
-#mapBtn.on,.donebtn.on{background:var(--got);border-color:var(--got);color:#fff}
+.donebtn.on{background:var(--got);border-color:var(--got);color:#fff}
 .bnote{padding:6px 12px 0;font-size:13px;color:var(--muted);white-space:pre-wrap}
 .blinks{padding:2px 12px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
 .grp{padding:6px 12px 8px}
@@ -160,6 +161,7 @@ dialog textarea{min-height:70px;resize:vertical}
 <header>
   <img src="icon-192.png" alt="">
   <div class="evsel"><select id="evSel" aria-label="選擇漫博"></select><small id="evSub"></small></div>
+  <button class="iconbtn" id="mapBtn" title="會場地圖" aria-label="會場地圖">🗺</button>
   <button class="iconbtn" id="upBtn" title="把這台的資料放上雲端">⬆<span class="lbl"> 上傳</span></button>
   <button class="iconbtn" id="downBtn" title="用雲端的資料取代這台">⬇<span class="lbl"> 下載</span></button>
   <div class="menuwrap"><button class="iconbtn" id="menuBtn" aria-label="選單">☰</button>
@@ -187,7 +189,6 @@ dialog textarea{min-height:70px;resize:vertical}
 <div class="bar">
   <div class="chips" id="stFilter"><button data-v="all" class="on">全部</button><button data-v="todo">還沒買</button><button data-v="got">已買</button></div>
   <div class="chips" id="dayFilter" hidden></div>
-  <button class="smallbtn" id="mapBtn" style="padding:6px 12px">🗺 地圖</button>
   <input type="search" id="q" placeholder="搜尋">
 </div>
 <div id="list"></div>
@@ -327,7 +328,7 @@ function render(){
   const ev=cur();
   $("#evSel").innerHTML=data.events.length?data.events.map(e=>`<option value="${e.id}"${ev&&e.id===ev.id?" selected":""}>${esc(e.name)}</option>`).join(""):`<option>漫博採購清單</option>`;
   $("#vendorNames").innerHTML=data.vendors.map(v=>`<option value="${esc(v.name)}">`).join("");
-  $("#addBooth").hidden=!ev;
+  $("#addBooth").hidden=!ev;$("#mapBtn").hidden=!ev;
   if(!ev){
     $("#evSub").textContent="";$("#evLinks").innerHTML="";$("#sum").innerHTML="";$("#route").innerHTML="";$("#map").innerHTML="";$("#dayFilter").hidden=true;
     $("#list").innerHTML=`<div class="empty"><p>還沒有任何漫博。</p><p><button class="btn primary" id="e0">＋ 新增這次漫博</button></p><p class="hint">已經有其他裝置的資料？按右上角「⬇ 下載」。<br>原本用 Google 試算表？新增後在選單按「從試算表貼上匯入」。</p></div>`;
