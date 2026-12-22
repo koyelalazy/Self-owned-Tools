@@ -108,7 +108,7 @@ body.mapopen .fab{display:none}
 .it:first-of-type{border-top:0}
 .ck{flex:none;width:34px;height:34px;border-radius:10px;border:2px solid var(--line);background:var(--paper);display:flex;align-items:center;justify-content:center;font-size:20px;color:transparent;padding:0}
 .it.got .ck{background:var(--got);border-color:var(--got);color:#fff}
-.it .th{flex:none;width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--bg)}
+.it .th{cursor:zoom-in;flex:none;width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--bg)}
 .it .main{flex:1;min-width:0;cursor:pointer}
 .it .nm{font-weight:500;word-break:break-word}
 .it.got .nm{color:var(--muted)}
@@ -117,6 +117,7 @@ body.mapopen .fab{display:none}
 .it .sub a{text-decoration:none}
 .it .pr{flex:none;text-align:right;font-size:13px;color:var(--muted);white-space:nowrap}
 .it .pr b{display:block;font-size:15px;color:var(--ink)}
+.it .pr .disc{margin-left:6px;padding:0 6px;border-radius:999px;background:var(--gift-soft);color:var(--ink);font-size:12px}
 .lv{font-size:11.5px;font-weight:700;border-radius:6px;padding:0 6px;margin-right:4px;border:0;vertical-align:1px}
 .lv.must{background:var(--must-soft);color:var(--must)}
 .lv.want{background:var(--accent-soft);color:var(--accent)}
@@ -202,8 +203,9 @@ dialog textarea{min-height:70px;resize:vertical}
   <div class="three">
     <label>數量<input id="i-qty" type="number" inputmode="numeric" min="0"></label>
     <label>單價<input id="i-price" type="number" inputmode="numeric" min="0"></label>
-    <label>哪一天<select id="i-day"></select></label>
+    <label>折扣<input id="i-disc" placeholder="例：9折、85折" autocomplete="off"></label>
   </div>
+  <label>哪一天<select id="i-day"></select></label>
   <label>程度<div class="seg" id="i-lv"><button type="button" data-v="must">必買</button><button type="button" data-v="want">想要</button><button type="button" data-v="opt">非必要</button></div></label>
   <label class="inline"><input type="checkbox" id="i-got"> 已買到</label>
   <label>連結<input id="i-link" type="url" placeholder="https://" autocomplete="off"></label>
@@ -302,7 +304,14 @@ const newGroup=(title="",promo="")=>({id:uid(),title,promo,items:[]});
 const newBooth=name=>({id:uid(),name:name||"",no:"",note:"",done:false,groups:[newGroup()]});
 const newEvent=name=>({id:uid(),name:name||"新的漫博",days:[],links:[],routes:[],budget:0,booths:[]});
 const allItems=ev=>ev?ev.booths.flatMap(b=>b.groups.flatMap(g=>g.items)):[];
-const amt=i=>(+i.price||0)*(i.qty===""||i.qty==null?1:+i.qty);
+const amt=i=>(+i.price||0)*(i.qty===""||i.qty==null?1:+i.qty)*(+i.disc>0&&+i.disc<1?+i.disc:1);
+// "9折"→.9, "85折"→.85, "8.5折"→.85, "0.8"→.8, "80%"→.8, "20%off"→.8
+function parseDisc(t){t=String(t||"").replace(/\s/g,"").toLowerCase();if(!t)return"";let m;
+  if((m=t.match(/^(\d+(?:\.\d+)?)%off$/)))return +(1-m[1]/100).toFixed(4);
+  if((m=t.match(/^(\d+(?:\.\d+)?)%$/)))return +(m[1]/100).toFixed(4);
+  if((m=t.match(/^(\d+(?:\.\d+)?)折?$/))){let v=+m[1];if(v>0&&v<1)return v;if(v>=1&&v<10)return v/10;if(v>=10&&v<100)return v/100}
+  return null}
+const discTxt=d=>{if(!(+d>0&&+d<1))return"";const v=Math.round(d*100);return(v%10?v:v/10)+"折"};
 
 /* 滿額贈: read every 「滿 N」 in the promo text; 「最多…N份/次」 caps the count, 「不累贈」 caps it at 1 */
 const CN={一:1,二:2,兩:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
@@ -373,10 +382,10 @@ function render(){
       items.forEach(i=>{
         const lv=i.lvl||"want",img=safeUrl(i.img),link=safeUrl(i.link);
         h+=`<div class="it${i.got?" got":""}${lv==="opt"?" opt":""}"><button class="ck" data-ck="${i.id}" aria-label="已買">✓</button>
-          ${img?`<img class="th" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}
+          ${img?`<img class="th" data-zoom="1" title="點一下放大" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}
           <div class="main" data-ei="${i.id}"><div class="nm"><button class="lv ${lv}" data-lv="${i.id}">${{must:"必買",want:"想要",opt:"非必要"}[lv]}</button>${esc(i.name||"（未命名）")}</div>
           <div class="sub">${i.day?`<span class="daytag">${esc(i.day)}</span>`:""}${i.note?`<span>${esc(i.note)}</span>`:""}${link?`<a href="${esc(link)}" target="_blank" rel="noopener" data-stop>🔗 ${esc(hostOf(link))}</a>`:""}</div></div>
-          <div class="pr">${i.price?`<b>${money(amt(i))}</b>${(+i.qty||1)!==1?`${+i.qty} × ${money(i.price)}`:""}`:""}</div></div>`;
+          <div class="pr">${i.price?`<b>${money(amt(i))}</b>${(+i.qty||1)!==1?`${+i.qty} × ${money(i.price)}`:""}${discTxt(i.disc)?`${(+i.qty||1)===1?`<s>${money(i.price)}</s>`:""}<span class="disc">${discTxt(i.disc)}</span>`:""}`:""}</div></div>`;
       });
       h+=`<div class="addrow"><button data-addi="${b.id}|${g.id}">＋ 品項</button></div></div>`;
     });
@@ -432,6 +441,7 @@ async function shrinkMap(file){
 }
 
 $("#list").addEventListener("click",e=>{
+  const z=e.target.closest("img[data-zoom]");if(z){showZoom(z.src);return}
   const t=e.target.closest("[data-ck],[data-lv],[data-ei],[data-eb],[data-done],[data-addi],[data-stop]");if(!t)return;
   if(t.dataset.stop!==undefined)return;
   const ev=cur();
@@ -455,7 +465,7 @@ function openItem(id,bid,gid){
   if(id){const f=findItem(id);i=f.i;b=f.b;g=f.g}else{b=ev.booths.find(x=>x.id===bid);g=b.groups.find(x=>x.id===gid);i={id:uid(),name:"",qty:1,price:"",link:"",img:"",note:"",lvl:"want",got:false,day:""}}
   editI={id,b,g,i,imgData:/^data:/.test(i.img||"")?i.img:""};
   $("#i-title").textContent=(id?"編輯品項":"新增品項")+"・"+(b.name||"");
-  $("#i-name").value=i.name||"";$("#i-qty").value=i.qty??1;$("#i-price").value=i.price||"";$("#i-link").value=i.link||"";$("#i-note").value=i.note||"";
+  $("#i-name").value=i.name||"";$("#i-qty").value=i.qty??1;$("#i-price").value=i.price||"";$("#i-disc").value=discTxt(i.disc);$("#i-link").value=i.link||"";$("#i-note").value=i.note||"";
   $("#i-img").value=/^data:/.test(i.img||"")?"":(i.img||"");$("#i-got").checked=!!i.got;setLv(i.lvl||"want");
   $("#i-day").innerHTML=`<option value="">不限</option>`+(ev.days||[]).map(d=>`<option${i.day===d?" selected":""}>${esc(d)}</option>`).join("");
   $("#i-grp").innerHTML=ev.booths.flatMap(bb=>bb.groups.map(gg=>`<option value="${bb.id}|${gg.id}"${gg===g?" selected":""}>${esc(bb.name+(gg.title?"・"+gg.title:""))}</option>`)).join("");
@@ -473,7 +483,8 @@ $("#i-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{editI
 $("#itemDlg").addEventListener("paste",async e=>{const f=[...(e.clipboardData?.files||[])].find(f=>/^image\//.test(f.type));if(!f)return;e.preventDefault();try{editI.imgData=await shrink(f);$("#i-img").value="";showImg();toast("已貼上圖片")}catch(err){toast("讀不了這張圖")}});
 $("#i-save").onclick=()=>{
   const {i,g,id}=editI,name=$("#i-name").value.trim();if(!name){toast("請填名稱");return}
-  Object.assign(i,{name,qty:$("#i-qty").value===""?1:+$("#i-qty").value,price:$("#i-price").value===""?"":+$("#i-price").value,link:$("#i-link").value.trim(),note:$("#i-note").value.trim(),
+  const disc=parseDisc($("#i-disc").value);if(disc===null){toast("折扣看不懂，請寫像「9折」或「85折」");return}
+  Object.assign(i,{name,disc,qty:$("#i-qty").value===""?1:+$("#i-qty").value,price:$("#i-price").value===""?"":+$("#i-price").value,link:$("#i-link").value.trim(),note:$("#i-note").value.trim(),
     img:$("#i-img").value.trim()||editI.imgData||"",lvl:$("#i-lv").dataset.v||"want",got:$("#i-got").checked,day:$("#i-day").value});
   const [bid,gid]=$("#i-grp").value.split("|"),ng=cur().booths.find(x=>x.id===bid)?.groups.find(x=>x.id===gid)||g;
   if(id&&ng!==g){g.items.splice(g.items.indexOf(i),1)}
@@ -807,6 +818,13 @@ $("#s-off").onclick=()=>{
 
 if(/^#sync=/.test(location.hash)){importSetup(location.hash);history.replaceState(null,"",location.pathname+location.search)}
 setSyncUI();render();
+</script>
+<div id="zoomBox" hidden><img alt="放大的圖片" referrerpolicy="no-referrer"></div>
+<style>#zoomBox{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}#zoomBox[hidden]{display:none}#zoomBox img{max-width:100%;max-height:100%;object-fit:contain;border-radius:10px;background:#fff}</style>
+<script>
+function showZoom(src){const z=document.getElementById("zoomBox");z.querySelector("img").src=src;z.hidden=false}
+document.getElementById("zoomBox").onclick=()=>{document.getElementById("zoomBox").hidden=true};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("zoomBox").hidden=true});
 </script>
 </body>
 </html>
