@@ -64,13 +64,13 @@ header img{width:40px;height:40px;border-radius:10px}
 .route .stop.done{background:var(--got-soft);border-color:var(--got);color:var(--got);text-decoration:line-through}
 .route .arr{color:var(--muted);font-size:12px;padding:0 2px}
 
-.mapwrap{display:flex;flex-direction:column;height:calc(100dvh - var(--maptop,260px) - 12px);min-height:320px;margin-bottom:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mapwrap{display:flex;flex-direction:column;margin-bottom:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
 body.mapopen #dayFilter,body.mapopen #q,body.mapopen #list{display:none!important}body.mapopen{padding-bottom:0}
 body.mapopen .fab{display:none}
 .maptb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
 .maptb{display:grid!important;grid-template-columns:1fr auto 1fr}.maptb .tbl{min-width:0;justify-self:start}.maptb .zoom{display:flex;gap:6px}.maptb .zoom .smallbtn{display:flex;align-items:center;padding:5px 10px}.maptb .pinsel{justify-self:end}
 @media(max-width:520px){.maptb{grid-template-columns:1fr auto}.maptb .tbl{grid-column:1/-1}.maptb .zoom{justify-self:start}}
-.mapbox{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff}
+.mapbox{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;background:#fff}
 .mapin{max-width:none}
 .mapin{position:relative;margin:0 auto}
 .mapin img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
@@ -411,8 +411,7 @@ function renderMap(ev){
   $("#map").querySelectorAll("[data-mi]").forEach(x=>x.onclick=()=>{mapIdx=+x.dataset.mi;mapZoom=100;render()});
   $("#map").querySelectorAll("[data-z]").forEach(x=>x.onclick=()=>{mapZoom=Math.max(100,Math.min(600,mapZoom+(+x.dataset.z)*50));render()});
   $("#pinSel").onchange=e=>{if(e.target.value){placing=e.target.value;render()}};
-  const fit=()=>{const mw=$("#map .mapwrap");if(mw)mw.style.setProperty("--maptop",Math.max(0,mw.getBoundingClientRect().top+scrollY)+"px");const box=$("#map .mapbox"),im=$("#map .mapin img");if(!box||!im||!im.naturalWidth)return;
-    const w=Math.min(box.clientWidth,box.clientHeight*im.naturalWidth/im.naturalHeight);$("#map .mapin").style.width=Math.floor(w*mapZoom/100-(mapZoom===100?2:0))+"px"};
+  const fit=()=>{const box=$("#map .mapbox");if(!box)return;$("#map .mapin").style.width=Math.floor(box.clientWidth*mapZoom/100)+"px"};
   const mi=$("#map .mapin img");if(mi.complete)fit();else mi.onload=fit;window.onresize=fit;
   $("#map").querySelectorAll("[data-pb]").forEach(x=>x.onclick=e=>{e.stopPropagation();if(placing)return;closeMap();const el=document.getElementById("b-"+x.dataset.pb);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})});
   if(pb){$("#placeX").onclick=()=>{placing=null;render()};
