@@ -37,9 +37,8 @@ header img{width:40px;height:40px;border-radius:10px}
 .evsel select{width:100%;font-size:clamp(17px,4.4vw,22px);font-weight:900;border:0;background:transparent;padding:2px 0;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
 .evsel small{display:block;font-size:12.5px;color:var(--muted)}
 .iconbtn{min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;position:relative;white-space:nowrap}
-.sumrow{display:flex;align-items:flex-start;gap:8px}.sumrow .sum:empty{margin:0}.sumrow .sum{flex:1;min-width:0}
-.viewsw{flex:none;display:flex;margin:10px 0 6px;padding:3px;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:12px}.viewsw[hidden]{display:none}
-.viewbtn{width:50px;height:38px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:9px;cursor:pointer;color:var(--muted);transition:background .15s,color .15s}
+.viewsw{flex:none;display:flex;margin:0;padding:2px;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:999px}.viewsw[hidden]{display:none}
+.viewbtn{width:42px;height:30px;padding:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:999px;cursor:pointer;color:var(--muted);transition:background .15s,color .15s}
 .viewbtn:not(.on):hover{color:var(--ink)}.viewbtn[hidden]{display:none}.viewbtn.on{background:var(--accent);color:#fff}
 .iconbtn.dirty{border-color:var(--accent);color:var(--accent);font-weight:700}
 .iconbtn.err{border-color:#d23b3b;color:#d23b3b}
@@ -50,16 +49,12 @@ header img{width:40px;height:40px;border-radius:10px}
 #menu button:hover{background:var(--accent-soft)}
 #menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
 
-.sum{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 8px}
-.sum .k{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-size:13px;color:var(--muted)}
-.sum .k b{display:block;font-size:18px;color:var(--ink)}
-.sum .k.got b{color:var(--got)}
 .evlinks{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin:4px 0}
 .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0;position:sticky;top:0;z-index:10;background:var(--bg);padding:6px 0}
 .chips{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--paper);overflow:hidden}
 .chips button{border:0;background:none;padding:6px 12px;font-size:13.5px}
 .chips button.on{background:var(--accent);color:#fff}
-.bar input[type=search]{flex:1;min-width:120px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--paper)}
+.bar input[type=search]{flex:1;min-width:120px;border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 34px;background:var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8fb5' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m20 20-4.6-4.6'/%3E%3C/svg%3E") no-repeat 11px 50%/17px 17px}
 
 .route{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:8px 0}
 .route .r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;padding:3px 0}
@@ -70,7 +65,7 @@ header img{width:40px;height:40px;border-radius:10px}
 .route .arr{color:var(--muted);font-size:12px;padding:0 2px}
 
 .mapwrap{display:flex;flex-direction:column;height:calc(100dvh - var(--maptop,260px) - 12px);min-height:320px;margin-bottom:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-body.mapopen .bar,body.mapopen #list{display:none}body.mapopen{padding-bottom:0}
+body.mapopen #dayFilter,body.mapopen #q,body.mapopen #list{display:none!important}body.mapopen{padding-bottom:0}
 body.mapopen .fab{display:none}
 .maptb{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
 .maptb{display:grid!important;grid-template-columns:1fr auto 1fr}.maptb .tbl{min-width:0;justify-self:start}.maptb .zoom{display:flex;gap:6px}.maptb .zoom .smallbtn{display:flex;align-items:center;padding:5px 10px}.maptb .pinsel{justify-self:end}
@@ -190,13 +185,13 @@ dialog textarea{min-height:70px;resize:vertical}
 </header>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <div id="evLinks" class="evlinks"></div>
-<div class="sumrow"><div class="sum" id="sum"></div><div class="viewsw" id="viewSw"><button id="listBtn" class="viewbtn on" title="購買清單" aria-label="購買清單"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/></svg></button><button id="mapBtn" class="viewbtn" title="會場地圖" aria-label="會場地圖"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button></div></div>
 <div id="route"></div>
-<div id="map"></div>
 <div class="bar">
+  <div class="viewsw" id="viewSw"><button id="listBtn" class="viewbtn on" title="購買清單" aria-label="購買清單"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="3"/></svg></button><button id="mapBtn" class="viewbtn" title="會場地圖" aria-label="會場地圖"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></button></div>
   <div class="chips" id="dayFilter" hidden></div>
-  <input type="search" id="q" placeholder="搜尋">
+  <input type="search" id="q" placeholder="" aria-label="搜尋" title="搜尋">
 </div>
+<div id="map"></div>
 <div id="list"></div>
 </div>
 <button class="fab" id="addBooth">＋ 攤位</button>
@@ -336,7 +331,7 @@ function render(){
   $("#vendorNames").innerHTML=data.vendors.map(v=>`<option value="${esc(v.name)}">`).join("");
   $("#addBooth").hidden=!ev;$("#viewSw").hidden=!ev;
   if(!ev){
-    $("#evSub").textContent="";$("#evLinks").innerHTML="";$("#sum").innerHTML="";$("#route").innerHTML="";$("#map").innerHTML="";$("#dayFilter").hidden=true;
+    $("#evSub").textContent="";$("#evLinks").innerHTML="";$("#route").innerHTML="";$("#map").innerHTML="";$("#dayFilter").hidden=true;
     $("#list").innerHTML=`<div class="empty"><p>還沒有任何漫博。</p><p><button class="btn primary" id="e0">＋ 新增這次漫博</button></p><p class="hint">已經有其他裝置的資料？按右上角「⬇ 下載」。<br>原本用 Google 試算表？新增後在選單按「從試算表貼上匯入」。</p></div>`;
     $("#e0").onclick=()=>openEvent(null);return;
   }
