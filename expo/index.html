@@ -544,7 +544,7 @@ function parseSheet(text,{vendors}={}){
     // booth title: a lone non-label text in the first used column (B)
     if(cells.length===1&&!LABELS.test(first.x)&&!isCheck(first.x)&&!isUrl(first.x)&&first.j<=1){b={id:uid(),name:first.x,no:"",note:"",done:false,groups:[]};g=null;out.booths.push(b);mode="items";continue}
     if(!b)continue;
-    if(cells.some(c=>c.x==="小計"))continue;
+    if(cells.some(c=>c.x==="小計")){g=null;continue} // rows under 小計 are extras outside that 滿額贈 total
     let rest=cells;
     if(LABELS.test(first.x)){mode=/優惠|資訊/.test(first.x)?"info":first.x==="廠商"?"other":first.x==="小計"?mode:"items";rest=cells.slice(1)}
     if(!rest.length)continue;
