@@ -37,9 +37,8 @@ header img{width:40px;height:40px;border-radius:10px}
 .evsel select{width:100%;font-size:clamp(17px,4.4vw,22px);font-weight:900;border:0;background:transparent;padding:2px 0;appearance:none;-webkit-appearance:none;text-overflow:ellipsis}
 .evsel small{display:block;font-size:12.5px;color:var(--muted)}
 .iconbtn{min-width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--paper);display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:0 10px;position:relative;white-space:nowrap}
-.sumrow{display:flex;align-items:flex-start;gap:8px}.sumrow .sum{flex:1;min-width:0}
-@media(max-width:520px){.sumrow .sum{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.sumrow .sum .k{flex:none;padding:6px 9px}.viewbtn{width:46px!important}}
-.viewbtn{flex:none;margin:12px 0 8px;width:64px;height:58px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink)}
+.sumrow{display:flex;align-items:flex-start;gap:8px}.sumrow .sum:empty{margin:0}.sumrow .sum{flex:1;min-width:0}
+.viewbtn{flex:none;margin:10px 0 6px;width:56px;height:46px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--paper);border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink)}
 .viewbtn:hover{border-color:var(--accent)}.viewbtn[hidden]{display:none}.viewbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .iconbtn.dirty{border-color:var(--accent);color:var(--accent);font-weight:700}
 .iconbtn.err{border-color:#d23b3b;color:#d23b3b}
@@ -343,11 +342,6 @@ function render(){
   }
   $("#evSub").textContent=(ev.days||[]).join("・");
   $("#evLinks").innerHTML=(ev.links||[]).map(l=>safeUrl(l.u)?`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t||hostOf(l.u))}</a>`:"").join("");
-  // summary
-  const its=allItems(ev),must=its.filter(i=>i.lvl!=="opt"),gotI=its.filter(i=>i.got);
-  const plan=must.reduce((s,i)=>s+amt(i),0),spent=gotI.reduce((s,i)=>s+amt(i),0),left=must.filter(i=>!i.got);
-  $("#sum").innerHTML=`<div class="k">預計（不含非必要）<b>${money(plan)}</b></div><div class="k got">已買 ${gotI.length} 項<b>${money(spent)}</b></div><div class="k">還沒買<b>${left.length} 項</b></div>`+
-    (ev.budget?`<div class="k">預算剩<b style="color:${ev.budget-spent<0?"var(--must)":"inherit"}">${money(ev.budget-spent)}</b></div>`:"");
   // route
   const findBooth=s=>{const k=s.replace(/\s/g,"");return ev.booths.find(b=>b.name.replace(/\s/g,"")===k)||ev.booths.find(b=>{const n=b.name.replace(/\s/g,"");return n&&(n.includes(k)||k.includes(n))})};
   $("#route").innerHTML=(ev.routes||[]).length?`<div class="route">${ev.routes.map(r=>`<div class="r"><span class="who">${esc(r.who)}</span>${r.stops.map((s,k)=>{const b=findBooth(s);return (k?`<span class="arr">→</span>`:"")+`<button class="stop${b&&b.done?" done":""}" data-b="${b?b.id:""}">${esc(s)}</button>`}).join("")}</div>`).join("")}</div>`:"";
