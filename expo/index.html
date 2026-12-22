@@ -592,7 +592,7 @@ function mergeSheet(ev,p,day,allOpt){
     if(!b){b={...nb,groups:[]};ev.booths.push(b)}
     else if(nb.note)nb.note.split("\n").forEach(l=>{if(!(b.note||"").split("\n").includes(l))b.note=(b.note?b.note+"\n":"")+l});
     nb.groups.forEach(ng=>{
-      let g=b.groups.find(x=>norm(x.title+x.promo)===norm(ng.title+ng.promo))||(!ng.promo&&!ng.title?b.groups[b.groups.length-1]:null);
+      let g=b.groups.find(x=>norm(x.title+x.promo)===norm(ng.title+ng.promo));
       if(!g){g={...ng,items:[]};b.groups.push(g)}
       ng.items.forEach(it=>{
         if(allOpt)it.lvl="opt";
