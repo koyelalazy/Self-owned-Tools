@@ -415,7 +415,7 @@ function renderMap(ev){
       <select id="pinSel" class="pinsel" title="把攤位釘到地圖上"><option value="">📍 釘攤位（${pins.length}/${ev.booths.length}）</option>${ev.booths.map(b=>`<option value="${b.id}">${b.pin&&b.pin.m===m.id?"✓ ":""}${esc(b.name)}</option>`).join("")}</select>
       <button class="smallbtn" data-z="-1">－</button><button class="smallbtn" data-z="1">＋</button><button class="smallbtn" id="mapX">✕ 關閉</button></div>
     <div class="mapbox"><div class="mapin${pb?" placing":""}"><img src="${esc(safeUrl(m.img))}" alt="會場地圖" draggable="false">
-      ${pins.map(b=>{const left=allItemsB(b).filter(i=>!i.got&&i.lvl!=="opt").length;return `<button class="pin${b.done?" done":left&&allItemsB(b).some(i=>!i.got&&i.lvl==="must")?" hot":""}" data-pb="${b.id}" style="left:${b.pin.x*100}%;top:${b.pin.y*100}%" title="${esc(b.name)}">${esc(b.name)}${left&&!b.done?` ${left}`:""}</button>`}).join("")}
+      ${pins.map(b=>{const left=allItemsB(b).filter(i=>!i.got&&i.lvl!=="opt").length;return `<button class="pin${b.done?" done":left&&allItemsB(b).some(i=>!i.got&&i.lvl==="must")?" hot":""}" data-pb="${b.id}" style="left:${b.pin.x*100}%;top:${b.pin.y*100}%" title="${esc(b.name)}">${esc(b.name)}</button>`}).join("")}
     </div></div></div>`;
   $("#map").querySelectorAll("[data-mi]").forEach(x=>x.onclick=()=>{mapIdx=+x.dataset.mi;render()});
   $("#map").querySelectorAll("[data-z]").forEach(x=>x.onclick=()=>{mapZoom=Math.max(100,Math.min(600,mapZoom+(+x.dataset.z)*50));ls.set("expo-mapzoom",String(mapZoom));render()});
