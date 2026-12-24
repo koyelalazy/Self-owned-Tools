@@ -59,9 +59,12 @@ header img{width:40px;height:40px;border-radius:10px}
 .route{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:8px 0}
 .route .r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;padding:3px 0}
 .route .r+.r{border-top:1px dashed var(--line)}
+.route .r{border-left:4px solid var(--rc,transparent);padding-left:8px;margin-left:-4px}.route .who{color:var(--rc,inherit)}.route .stop{border-color:color-mix(in srgb,var(--rc,var(--line)) 70%,transparent)!important;background:color-mix(in srgb,var(--rc,transparent) 14%,var(--bg))}
 .route .who{font-weight:900;min-width:44px;margin-right:6px}
 .route .stop{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:1px 10px;font-size:13.5px}
 .route .stop.done{background:var(--got-soft);border-color:var(--got);color:var(--got);text-decoration:line-through}
+.rdot{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;color:#1d2038;vertical-align:middle}
+.rcolors{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--muted)}.rcolors .rc{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}.rcolors input[type=color]{width:28px;height:22px;padding:0;border:1px solid var(--line);border-radius:6px;background:none}
 .route .arr{color:var(--muted);font-size:12px;padding:0 2px}
 
 .mapwrap{display:flex;flex-direction:column;margin-bottom:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
@@ -251,6 +254,7 @@ dialog textarea{min-height:70px;resize:vertical}
   <label>日期（一天一個，用逗號分開，會變成「哪一天」的選項）<input id="e-days" placeholder="7/23, 7/24" autocomplete="off"></label>
   <label>網址（一行一個，可在前面加名稱和空白：「YT https://…」）<textarea id="e-links"></textarea></label>
   <label>路線（一行一個人，「名字: 攤位 > 攤位 > 攤位」）<textarea id="e-route" placeholder="ㄅㄅ: 東立 > 木棉花 > 青文 > 角川&#10;ㄌㄌ: 平心/知翎 > 深空 > 尖端"></textarea></label>
+  <div class="rcolors" id="e-rcolors"></div>
   <label>會場地圖（平面圖，可以放好幾張）</label>
   <div class="maplist" id="e-maps"></div>
   <input type="file" id="e-mapfile" accept="image/*" multiple>
@@ -315,6 +319,8 @@ const dataObj=at=>({events:data.events,vendors:data.vendors,savedAt:at||new Date
 function persist(){ls.set(DATA_KEY,JSON.stringify(dataObj()));ls.set(DIRTY_KEY,"1");setSyncUI()}
 const newGroup=(title="",promo="")=>({id:uid(),title,promo,items:[]});
 const newBooth=name=>({id:uid(),name:name||"",no:"",note:"",done:false,groups:[newGroup()]});
+const RPAL=["#7aa7ff","#ff8fab","#b48cff","#ff9f5a","#5ccfe6"];
+function routeColor(r,k){if(r&&r.color)return r.color;const w=(r&&r.who)||"";if(/ㄅ/.test(w))return"#f2c94c";if(/ㄌ/.test(w))return"#4cc38a";if(/共/.test(w))return"#7aa7ff";return RPAL[k%RPAL.length]}
 const newEvent=name=>({id:uid(),name:name||"新的漫博",days:[],links:[],routes:[],budget:0,booths:[]});
 const allItems=ev=>ev?ev.booths.flatMap(b=>b.groups.flatMap(g=>g.items)):[];
 const amt=i=>(+i.price||0)*(i.qty===""||i.qty==null?1:+i.qty)*(+i.disc>0&&+i.disc<1?+i.disc:1);
@@ -361,7 +367,7 @@ function render(){
   $("#evLinks").innerHTML=(ev.links||[]).map(l=>safeUrl(l.u)?`<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t||hostOf(l.u))}</a>`:"").join("");
   // route
   const findBooth=s=>{const k=s.replace(/\s/g,"");return ev.booths.find(b=>b.name.replace(/\s/g,"")===k)||ev.booths.find(b=>{const n=b.name.replace(/\s/g,"");return n&&(n.includes(k)||k.includes(n))})};
-  $("#route").innerHTML=(ev.routes||[]).length?`<div class="route">${ev.routes.map(r=>`<div class="r"><span class="who">${esc(r.who)}</span>${r.stops.map((s,k)=>{const b=findBooth(s);return (k?`<span class="arr">→</span>`:"")+`<button class="stop${b&&b.done?" done":""}" data-b="${b?b.id:""}">${esc(s)}</button>`}).join("")}</div>`).join("")}</div>`:"";
+  $("#route").innerHTML=(ev.routes||[]).length?`<div class="route">${ev.routes.map((r,ri)=>`<div class="r" style="--rc:${routeColor(r,ri)}"><span class="who">${esc(r.who)}</span>${r.stops.map((s,k)=>{const b=findBooth(s);return (k?`<span class="arr">→</span>`:"")+`<button class="stop${b&&b.done?" done":""}" data-b="${b?b.id:""}">${esc(s)}</button>`}).join("")}</div>`).join("")}</div>`:"";
   $("#route").querySelectorAll(".stop").forEach(x=>x.onclick=()=>{const el=document.getElementById("b-"+x.dataset.b);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});else toast("找不到這個攤位")});
   renderMap(ev);
   // day chips
@@ -380,7 +386,7 @@ function render(){
     const bPlan=bIts.filter(i=>i.lvl!=="opt").reduce((s,i)=>s+amt(i),0),bGot=bIts.filter(i=>i.got).reduce((s,i)=>s+amt(i),0);
     h+=`<section class="booth${b.done?" done":""}" id="b-${b.id}"><div class="bh">
       <button class="smallbtn donebtn${b.done?" on":""}" data-done="${b.id}" title="這攤逛完了">${b.done?"✓ 逛完":"逛完"}</button>
-      <h2 data-eb="${b.id}">${esc(b.name||"（未命名）")}${b.no?`<small>${esc(b.no)}</small>`:""}</h2>
+      <h2 data-eb="${b.id}">${esc(b.name||"（未命名）")}${b.no?`<small>${esc(b.no)}</small>`:""}${(ev.routes||[]).map((r,ri)=>r.stops.some(x=>findBooth(x)===b)?`<span class="rdot" style="background:${routeColor(r,ri)}" title="${esc(r.who)}">${esc(r.who)}</span>`:"").join("")}</h2>
       <div class="tot">已買 <b>${money(bGot)}</b><br>預計 ${money(bPlan)}</div>
       <button class="smallbtn" data-eb="${b.id}">編輯</button></div>`;
     const noteLines=String(b.note||"").split("\n").map(s=>s.trim()).filter(Boolean);
@@ -599,12 +605,17 @@ function openEvent(ev){
   $("#e-links").value=ev?(ev.links||[]).map(l=>(l.t?l.t+" ":"")+l.u).join("\n"):"";
   $("#e-route").value=ev?(ev.routes||[]).map(r=>r.who+": "+r.stops.join(" > ")).join("\n"):"";
   $("#e-budget").value=ev&&ev.budget?ev.budget:"";
+  editRColors={};(ev&&ev.routes||[]).forEach(r=>{if(r.color)editRColors[r.who]=r.color});renderRColors();
   editMaps=JSON.parse(JSON.stringify(ev&&ev.maps||[]));renderEMaps();$("#e-mapfile").value="";
   $("#evDlg").showModal();
 }
 const parseLinks=t=>t.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>{const m=/^(.*?)\s*(https?:\/\/\S+)$/.exec(s);return m?{t:m[1],u:m[2]}:null}).filter(Boolean);
 const parseRoutes=t=>t.split("\n").map(s=>s.trim()).filter(Boolean).map(s=>{const m=/^([^:：]+)[:：](.*)$/.exec(s);const who=m?m[1].trim():"";const stops=(m?m[2]:s).split(/\s*(?:>|→|＞|->)\s*/).map(x=>x.trim()).filter(Boolean);return {who,stops}}).filter(r=>r.stops.length);
-let editMaps=[];
+let editMaps=[],editRColors={};
+function renderRColors(){const rs=parseRoutes($("#e-route").value);
+  $("#e-rcolors").innerHTML=rs.length?"路線顏色："+rs.map((r,k)=>`<label class="rc"><input type="color" data-rw="${esc(r.who)}" value="${routeColor({who:r.who,color:editRColors[r.who]},k)}"> ${esc(r.who||"（沒名字）")}</label>`).join(""):"";
+  $("#e-rcolors").querySelectorAll("[data-rw]").forEach(x=>x.oninput=()=>{editRColors[x.dataset.rw]=x.value})}
+$("#e-route").addEventListener("input",renderRColors);
 function renderEMaps(){
   $("#e-maps").innerHTML=editMaps.map((m,k)=>`<div class="m"><img src="${esc(safeUrl(m.img))}" alt=""><input data-mn="${k}" value="${esc(m.name||"")}" placeholder="名稱（例：一館）"><button type="button" class="smallbtn" data-md="${k}">刪除</button></div>`).join("");
   $("#e-maps").querySelectorAll("[data-mn]").forEach(x=>x.oninput=()=>{editMaps[+x.dataset.mn].name=x.value});
@@ -615,7 +626,7 @@ $("#e-save").onclick=()=>{
   const name=$("#e-name").value.trim();if(!name){toast("請填名稱");return}
   const ev=editE||newEvent(name);
   ev.name=name;ev.days=$("#e-days").value.split(/[,，、\s]+/).map(s=>s.trim()).filter(Boolean);
-  ev.links=parseLinks($("#e-links").value);ev.routes=parseRoutes($("#e-route").value);ev.budget=+$("#e-budget").value||0;
+  ev.links=parseLinks($("#e-links").value);ev.routes=parseRoutes($("#e-route").value).map(r=>editRColors[r.who]?{...r,color:editRColors[r.who]}:r);ev.budget=+$("#e-budget").value||0;
   ev.maps=editMaps;const ids=new Set(editMaps.map(m=>m.id));ev.booths.forEach(b=>{if(b.pin&&!ids.has(b.pin.m))delete b.pin});
   if(!editE){data.events.unshift(ev);curId=ev.id;ls.set(CUR_KEY,curId)}
   persist();$("#evDlg").close();render();
