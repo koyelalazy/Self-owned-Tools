@@ -108,6 +108,15 @@ body.mapopen .fab{display:none}
 .it:first-of-type{border-top:0}
 .ck{flex:none;width:34px;height:34px;border-radius:10px;border:2px solid var(--line);background:var(--paper);display:flex;align-items:center;justify-content:center;font-size:20px;color:transparent;padding:0}
 .it.got .ck{background:var(--got);border-color:var(--got);color:#fff}
+.browse .bchips{display:flex;flex-wrap:wrap;gap:8px;padding:12px}
+.bchip{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;background:var(--bg);padding:2px 8px 2px 3px}
+.bchip .bck{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);background:transparent;color:transparent;font-size:13px;cursor:pointer;padding:0}
+.bchip.done .bck{background:var(--got);border-color:var(--got);color:#fff}
+.bchip.done .bnm{text-decoration:line-through;color:var(--muted)}
+.bchip .bnm{border:0;background:none;color:var(--ink);font:inherit;padding:2px 4px;cursor:pointer}
+.bchip a{text-decoration:none;font-size:13px}
+.browse .bh h2 small{margin-left:8px;font-weight:400}
+.dragging{opacity:.55;outline:2px dashed var(--accent);outline-offset:-2px;border-radius:10px}.sorting{user-select:none;-webkit-user-select:none}
 .it .th{cursor:zoom-in;flex:none;width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--bg)}
 .it .main{flex:1;min-width:0;cursor:pointer}
 .it .nm{font-weight:500;word-break:break-word}
@@ -227,6 +236,7 @@ dialog textarea{min-height:70px;resize:vertical}
   <label>分區和滿額贈<span class="hint">同一攤有不同館或不同滿額贈時，分成好幾區。滿額贈寫法例：「滿499贈迷你扇子(最多贈送6份)」「滿額 NT$299 贈小卡(不累贈)」，會自動算份數。</span></label>
   <div class="glist" id="b-groups"></div>
   <button type="button" class="smallbtn" id="b-addg" style="align-self:flex-start">＋ 分區</button>
+  <label class="inline"><input type="checkbox" id="b-browse"> 只是想晃晃（沒有要買東西，會放在最下面「想晃晃」）</label>
   <div class="two"><button type="button" class="btn" id="b-pin">📍 釘在地圖上</button><button type="button" class="btn" id="b-unpin">移除地圖釘子</button></div>
   <div class="two"><button type="button" class="btn" id="b-up">↑ 往前移</button><button type="button" class="btn" id="b-down">↓ 往後移</button></div>
   <div class="acts"><button type="button" class="btn danger" id="b-del">刪除攤位</button><button type="button" class="btn" data-close>取消</button><button type="button" class="btn primary" id="b-save">儲存</button></div>
@@ -361,6 +371,7 @@ function render(){
   const show=(b,i)=>(stF==="all"||(stF==="got")===!!i.got)&&(!dayF||!i.day||i.day===dayF)&&(!q||[b.name,i.name,i.note].join(" ").toLowerCase().includes(q));
   let h="";
   ev.booths.forEach(b=>{
+    if(b.browse)return;
     const bIts=b.groups.flatMap(g=>g.items),vis=b.groups.map(g=>g.items.filter(i=>show(b,i)));
     const anyVis=vis.some(v=>v.length);
     if((stF!=="all"||dayF||q)&&!anyVis&&!(q&&b.name.toLowerCase().includes(q)))return;
@@ -378,11 +389,11 @@ function render(){
       const items=vis[gi];
       if((stF!=="all"||dayF||q)&&!items.length)return;
       const gPlan=g.items.filter(i=>i.lvl!=="opt").reduce((s,i)=>s+amt(i),0),gGot=g.items.filter(i=>i.got).reduce((s,i)=>s+amt(i),0);
-      h+=`<div class="grp">`;
+      h+=`<div class="grp" data-gid="${g.id}">`;
       if(g.title||g.promo)h+=`<div class="gh">${g.title?`<span class="gt">${esc(g.title)}</span>`:""}${g.promo?`<span class="promo">🎁 ${esc(g.promo)}</span>`:""}</div>`+giftLine(g.promo,gPlan,gGot);
       items.forEach(i=>{
         const lv=i.lvl||"want",img=safeUrl(i.img),link=safeUrl(i.link);
-        h+=`<div class="it${i.got?" got":""}${lv==="opt"?" opt":""}"><button class="ck" data-ck="${i.id}" aria-label="已買">✓</button>
+        h+=`<div data-iid="${i.id}" class="it${i.got?" got":""}${lv==="opt"?" opt":""}"><button class="ck" data-ck="${i.id}" aria-label="已買">✓</button>
           ${img?`<img class="th" data-zoom="1" title="點一下放大" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}
           <div class="main" data-ei="${i.id}"><div class="nm"><button class="lv ${lv}" data-lv="${i.id}">${{must:"必買",want:"想要",opt:"非必要"}[lv]}</button>${esc(i.name||"（未命名）")}</div>
           <div class="sub">${i.day?`<span class="daytag">${esc(i.day)}</span>`:""}${i.note?`<span>${esc(i.note)}</span>`:""}${link?`<a href="${esc(link)}" target="_blank" rel="noopener" data-stop>🔗 ${esc(hostOf(link))}</a>`:""}</div></div>
@@ -392,10 +403,40 @@ function render(){
     });
     h+=`</section>`;
   });
+  const br=ev.booths.filter(b=>b.browse&&(!q||[b.name,b.note].join(" ").toLowerCase().includes(q)));
+  if(br.length&&!dayF)h+=`<section class="booth browse"><div class="bh"><h2>想晃晃<small>沒有要買，有空去逛</small></h2></div><div class="bchips">${br.map(b=>{const u=(String(b.note||"").match(/https?:\/\/\S+/)||[])[0];const link=u&&safeUrl(u);
+    return `<span class="bchip${b.done?" done":""}" id="b-${b.id}"><button class="bck" data-done="${b.id}" title="逛完了">✓</button><button class="bnm" data-eb="${b.id}">${esc(b.name||"（未命名）")}${b.no?` <small>${esc(b.no)}</small>`:""}</button>${link?`<a href="${esc(link)}" target="_blank" rel="noopener" data-stop title="${esc(hostOf(link))}">🔗</a>`:""}</span>`}).join("")}</div></section>`;
   if(!ev.booths.length)h=`<div class="empty"><p>這次還沒有攤位。</p><p class="hint">按右下角「＋ 攤位」，或從選單的「參展廠商名冊」加，或「從試算表貼上匯入」。</p></div>`;
   else if(!h)h=`<div class="empty">沒有符合的品項</div>`;
   $("#list").innerHTML=h;
+  $("#list").querySelectorAll(".grp[data-gid]").forEach(el=>sortable(el,".it[data-iid]",ids=>{const f=findItem(ids[0]);if(!f)return;const a=f.g.items,m=new Map(a.map(i=>[i.id,i])),pos=a.map((i,k)=>ids.includes(i.id)?k:-1).filter(k=>k>=0),order=ids.map(id=>m.get(id));pos.forEach((k,j)=>{if(order[j])a[k]=order[j]});persist();render()}));
+  const bc=$("#list .bchips");if(bc)sortable(bc,".bchip",ids=>{const ev=cur(),bid=ids.map(x=>x.slice(2)),pos=ev.booths.map((b,k)=>b.browse?k:-1).filter(k=>k>=0),m=new Map(ev.booths.map(b=>[b.id,b]));
+    const order=bid.map(id=>m.get(id)).filter(Boolean);pos.forEach((k,j)=>{if(order[j])ev.booths[k]=order[j]});persist();render()});
 }
+/* drag to reorder: mouse drags after a small move, touch after a short press */
+let dragging=null,dragJustEnded=0;
+function sortable(box,sel,onDone){
+  box.addEventListener("pointerdown",e=>{
+    const el=e.target.closest(sel);if(!el||!box.contains(el)||e.button>0||e.target.closest("input,select,textarea"))return;
+    const sx=e.clientX,sy=e.clientY,touch=e.pointerType!=="mouse";let timer=null,started=false;
+    const start=()=>{started=true;dragging={box,el};el.classList.add("dragging");box.classList.add("sorting");if(navigator.vibrate)navigator.vibrate(15)};
+    if(touch)timer=setTimeout(start,350);
+    const move=ev=>{
+      if(!started){if(Math.hypot(ev.clientX-sx,ev.clientY-sy)>8){if(touch){clearTimeout(timer);end();}else start()}return}
+      ev.preventDefault();
+      const over=document.elementFromPoint(ev.clientX,ev.clientY);const t=over&&over.closest(sel);
+      if(t&&t!==el&&t.parentNode===el.parentNode){const r=t.getBoundingClientRect();
+        const after=box.classList.contains("bchips")?ev.clientX>r.left+r.width/2&&ev.clientY>r.top:ev.clientY>r.top+r.height/2;
+        t.parentNode.insertBefore(el,after?t.nextSibling:t)}};
+    const end=()=>{clearTimeout(timer);removeEventListener("pointermove",move);removeEventListener("pointerup",up);removeEventListener("pointercancel",up)};
+    const up=()=>{end();if(!started)return;el.classList.remove("dragging");box.classList.remove("sorting");dragging=null;dragJustEnded=Date.now();
+      onDone([...el.parentNode.querySelectorAll(":scope > "+sel)].map(x=>x.dataset.iid||x.id))};
+    addEventListener("pointermove",move,{passive:false});addEventListener("pointerup",up);addEventListener("pointercancel",up);
+  });
+}
+document.addEventListener("touchmove",e=>{if(dragging)e.preventDefault()},{passive:false});
+document.addEventListener("click",e=>{if(Date.now()-dragJustEnded<300){e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener("contextmenu",e=>{if(dragging)e.preventDefault()});
 const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return "連結"}};
 function findItem(id){const ev=cur();for(const b of ev.booths)for(const g of b.groups){const i=g.items.find(x=>x.id===id);if(i)return {b,g,i}}return null}
 
@@ -512,14 +553,14 @@ function groupRow(g){
 function openBooth(id,name){
   const ev=cur();const b=id?ev.booths.find(x=>x.id===id):newBooth(name);
   editB={id,b};$("#b-title").textContent=id?"編輯攤位":"新增攤位";
-  $("#b-name").value=b.name;$("#b-no").value=b.no||"";$("#b-note").value=b.note||"";
+  $("#b-name").value=b.name;$("#b-browse").checked=!!b.browse;$("#b-no").value=b.no||"";$("#b-note").value=b.note||"";
   const gl=$("#b-groups");gl.innerHTML="";b.groups.forEach(g=>gl.appendChild(groupRow(g)));
   $("#b-del").hidden=!id;$("#b-up").parentElement.hidden=!id;$("#b-pin").parentElement.hidden=!id;$("#b-unpin").hidden=!b.pin;$("#b-pin").textContent=b.pin?"📍 重新釘":"📍 釘在地圖上";$("#boothDlg").showModal();if(!id&&!name)$("#b-name").focus();
 }
 $("#b-addg").onclick=()=>$("#b-groups").appendChild(groupRow(newGroup()));
 function saveBooth(){
   const ev=cur(),{id,b}=editB,name=$("#b-name").value.trim();if(!name){toast("請填廠商名稱");return false}
-  b.name=name;b.no=$("#b-no").value.trim();b.note=$("#b-note").value.trim();
+  b.name=name;b.browse=$("#b-browse").checked;b.no=$("#b-no").value.trim();b.note=$("#b-note").value.trim();
   const old=new Map(b.groups.map(g=>[g.id,g]));
   b.groups=[...$("#b-groups").children].map(d=>{const g=old.get(d.dataset.id)||newGroup();g.title=d.querySelector(".g-title").value.trim();g.promo=d.querySelector(".g-promo").value.trim();return g});
   if(!b.groups.length)b.groups=[newGroup()];
